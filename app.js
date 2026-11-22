@@ -1267,6 +1267,7 @@ function defaultState() {
     geminiApiKey: '',
     drafts: { addItem: null, wishlist: null },
     sandboxItems: [],
+    deletedItemIds: [],
   };
 }
 const IDB_NAME = 'wardrobe_db';
@@ -1352,7 +1353,7 @@ function hydrateState(rawObj) {
         }
       }
     }
-    const isKaws = (i.name && i.name.toLowerCase().includes('kaws')) || i.id === 'mwisn1dc6d2suh' || i.id === 'mwipvxwfpnwx1w';
+    const isKaws = (i.name && i.name.toLowerCase().includes('kaws')) || i.id === 'mwisn1dc6d2suh';
     if (isKaws && !i.collab) {
       i.collab = {
         name: 'KAWS UNIVERSE',
@@ -1384,6 +1385,7 @@ function hydrateState(rawObj) {
     geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey : (localStorage.getItem('gemini_api_key') || ''),
     drafts: Object.assign({}, base.drafts, parsed.drafts || {}),
     sandboxItems: Array.isArray(parsed.sandboxItems) ? parsed.sandboxItems : [],
+    deletedItemIds: Array.isArray(parsed.deletedItemIds) ? parsed.deletedItemIds : [],
   };
 }
 
@@ -2007,9 +2009,15 @@ function restoreItem(itemId) {
 }
 function deleteItemPermanently(itemId) {
   state.items = state.items.filter(i => i.id !== itemId);
+  state.deletedItemIds = state.deletedItemIds || [];
+  if (!state.deletedItemIds.includes(itemId)) {
+    state.deletedItemIds.push(itemId);
+  }
+  clearNewItemId(itemId);
   ALL_SLOTS.forEach(s => { if (state.today[s] === itemId) state.today[s] = null; });
-  saveState();
+  saveState({ action: '永久刪除單品' });
   renderAll();
+  scheduleAutoCloudSync(300);
 }
 function importSeedItems() {
   if (typeof SEED_ITEMS === 'undefined' || !Array.isArray(SEED_ITEMS) || !SEED_ITEMS.length) {
@@ -2347,9 +2355,12 @@ function getImageTrimBounds(imgUrl, callback) {
 // Shared item-card presentation primitives. Keep context-specific actions in the
 // caller; these helpers only render safe, consistent identity/photo markup.
 function itemPhotoMarkup(item) {
-  return item.image
-    ? `<img class="item-photo-image" src="${escapeHtml(item.image)}" alt="" loading="eager" decoding="async">`
-    : thumbInner(item);
+  if (!item.image) return thumbInner(item);
+  let backThumbHtml = '';
+  if (item.imageBack) {
+    backThumbHtml = `<span class="item-photo-back-thumb"><img src="${escapeHtml(item.imageBack)}" alt="" loading="lazy" decoding="async"></span>`;
+  }
+  return `<img class="item-photo-image" src="${escapeHtml(item.image)}" alt="" loading="eager" decoding="async">${backThumbHtml}`;
 }
 function itemCardBrandMarkup(item, size = 'tiny') {
   return `<p class="item-brand${item.brand ? '' : ' is-empty'}">${item.brand ? `${brandIconMarkup(item, size)}<span>${escapeHtml(item.brand)}</span>` : '&nbsp;'}</p>`;
@@ -9397,12 +9408,13 @@ async function checkCloudSyncSafety(localState = state) {
     const localItems = Array.isArray(local.items) ? local.items : [];
     const remoteItems = Array.isArray(remote.items) ? remote.items : [];
     const localIds = new Set(localItems.map(item => item.id));
-    const missingCloudItems = remoteItems.filter(item => !localIds.has(item.id));
+    const deletedSet = new Set(local.deletedItemIds || state.deletedItemIds || []);
+    const missingCloudItems = remoteItems.filter(item => !localIds.has(item.id) && !deletedSet.has(item.id));
     if (missingCloudItems.length) issues.push(`雲端多 ${missingCloudItems.length} 件單品`);
     const photoCount = items => items.reduce((n, item) => n + (item.image ? 1 : 0) + (item.imageBack ? 1 : 0), 0);
     const localPhotos = photoCount(localItems);
     const remotePhotos = photoCount(remoteItems);
-    if (remotePhotos > localPhotos) issues.push(`雲端多 ${remotePhotos - localPhotos} 個照片參照`);
+    if (remotePhotos > localPhotos && deletedSet.size === 0) issues.push(`雲端多 ${remotePhotos - localPhotos} 個照片參照`);
     for (const [key, label] of [['ootdHistory', '歷史穿搭'], ['wishlist', '想買清單'], ['styleGallery', '風格圖庫'], ['haircuts', '理髮紀錄'], ['consumables', '生活耗材'], ['sandboxItems', '沙盒單品'], ['sandboxes', '沙盒']]) {
       const localCount = Array.isArray(local[key]) ? local[key].length : 0;
       const remoteCount = Array.isArray(remote[key]) ? remote[key].length : 0;
@@ -9861,15 +9873,24 @@ async function backupWardrobeToCloud(options = {}) {
       } catch (_) {}
     }
 
-    const stateRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state`, {
+    const hasDeletions = Array.isArray(state.deletedItemIds) && state.deletedItemIds.length > 0;
+    const reqHeaders = { 'Content-Type': 'application/json' };
+    if (hasDeletions || options.allowDeletion) {
+      reqHeaders['x-allow-delete'] = 'true';
+    }
+    const stateRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state${hasDeletions || options.allowDeletion ? '?force=1' : ''}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: reqHeaders,
       body: JSON.stringify(textData)
     });
     if (!stateRes.ok) {
       let detail = '';
       try { detail = (await stateRes.text()).slice(0, 500); } catch (_) {}
       throw new Error(`文字狀態儲存失敗 HTTP ${stateRes.status}${detail ? ': ' + detail : ''}`);
+    }
+    if (hasDeletions) {
+      state.deletedItemIds = [];
+      saveState();
     }
 
     if (!silent) toast('雲端備份成功！已同步至 Cloudflare');
@@ -9911,12 +9932,14 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
     const cloudItems = Array.isArray(cloudState.items) ? cloudState.items : [];
     const localMap = new Map(localItems.map(i => [String(i.id), i]));
     const cloudMap = new Map(cloudItems.map(i => [String(i.id), i]));
+    const deletedSet = new Set(state.deletedItemIds || []);
     const mergedItems = [];
     const newlyAddedFromCloud = [];
 
-    // (A) 處理雲端清單：已存在則智慧融合，不存在則作為新單品加入
+    // (A) 處理雲端清單：已存在則智慧融合，不存在則作為新單品加入（排除已手動刪除之單品）
     cloudItems.forEach(cItem => {
       const cId = String(cItem.id);
+      if (deletedSet.has(cId)) return; // 絕不復活已手動刪除單品
       if (localMap.has(cId)) {
         const lItem = localMap.get(cId);
         // 兩端皆有：以雲端更新為基礎，但完整保留本地個人的穿著/暫存/修改生活動態
@@ -10079,13 +10102,15 @@ async function reconcileCloudSync() {
     const localMap = new Map(localItems.map(i => [String(i.id), i]));
     const cloudMap = new Map(remoteItems.map(i => [String(i.id), i]));
 
-    const cloudHasNewItems = remoteItems.some(ci => !localMap.has(String(ci.id)));
+    const deletedSet = new Set(state.deletedItemIds || []);
+    const cloudHasNewItems = remoteItems.some(ci => !localMap.has(String(ci.id)) && !deletedSet.has(String(ci.id)));
     const localHasUnuploaded = localItems.some(li => !cloudMap.has(String(li.id)));
     const pendingUpload = localStorage.getItem(CLOUD_SYNC_PENDING_KEY) === '1';
+    const hasPendingDeletions = deletedSet.size > 0;
 
     if (hasNewForce || cloudHasNewItems || (remoteFingerprint !== localFingerprint && remoteFingerprint !== cloudLastFingerprint)) {
       await applyCloudForceUpdateMerge(remote, { silent: true, uploadBack: true });
-    } else if (localHasUnuploaded || pendingUpload || localFingerprint !== remoteFingerprint) {
+    } else if (hasPendingDeletions || localHasUnuploaded || pendingUpload || localFingerprint !== remoteFingerprint) {
       scheduleAutoCloudSync(300);
     } else {
       cloudLastFingerprint = localFingerprint;
@@ -11978,7 +12003,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v142';
+const CURRENT_APP_VERSION = 'v143';
 
 function checkVersionUpdateNotice() {
   const K = 'wm_seen_version';
