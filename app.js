@@ -7334,7 +7334,12 @@ function openModal(id, opts = {}) {
   const current = document.querySelector('.modal-sheet.is-active:not(.is-behind)') || document.querySelector('.modal-sheet.is-active');
   if (current && current.id !== id && !opts.fromStack) {
     persistTransientForms();
-    modalStack.push({ id: current.id, returnTo: modalReturnTo, editingItemId, onReturn: opts.onReturn });
+    const existingIdx = modalStack.findIndex(m => m.id === id);
+    if (existingIdx !== -1) {
+      modalStack = modalStack.slice(0, existingIdx);
+    } else {
+      modalStack.push({ id: current.id, returnTo: modalReturnTo, editingItemId, onReturn: opts.onReturn });
+    }
     current.classList.add('is-behind');
   }
   document.querySelectorAll('.modal-sheet').forEach(s => {
@@ -7361,6 +7366,13 @@ function openModal(id, opts = {}) {
     sheet.style.transform = '';
     sheet.scrollTop = 0;
   });
+}
+function syncModalOverlayState() {
+  const hasOpenSheet = !!document.querySelector('.modal-sheet.is-active.is-shown');
+  const overlay = document.getElementById('modalOverlay');
+  if (!hasOpenSheet && overlay) {
+    overlay.classList.remove('is-open');
+  }
 }
 function forceCloseModal(options = {}) {
   backfillShowHiddenSlots = false;
@@ -7414,18 +7426,22 @@ function closeModal() {
         activeSheet.style.zIndex = '';
         activeSheet.style.transform = '';
         activeSheet.style.transition = '';
+        syncModalOverlayState();
       }, 220);
 
       const prevSheet = document.getElementById(prev.id);
       if (prevSheet) {
         prevSheet.classList.remove('is-behind');
+        prevSheet.classList.add('is-active', 'is-shown');
+        prevSheet.style.transform = '';
         prevSheet.style.zIndex = String(610 + modalStack.length * 10);
         modalReturnTo = prev.returnTo || null;
         if (prev.onReturn) {
           try { prev.onReturn(); } catch (e) { console.error(e); }
         }
+        syncModalOverlayState();
+        return;
       }
-      return;
     }
   }
 
@@ -7454,7 +7470,7 @@ function closeModal() {
   if (backfillDraft && activeSheet?.id === 'modal-tryon') {
     renderBackfillModal();
     activeSheet.classList.remove('is-shown');
-    setTimeout(() => { activeSheet.classList.remove('is-active'); }, 220);
+    setTimeout(() => { activeSheet.classList.remove('is-active'); syncModalOverlayState(); }, 220);
     openModal('modal-backfill', { fromStack: true });
     return;
   }
@@ -7464,7 +7480,7 @@ function closeModal() {
     const target = modalReturnTo;
     modalReturnTo = null;
     activeSheet.classList.remove('is-shown');
-    setTimeout(() => { activeSheet.classList.remove('is-active'); }, 220);
+    setTimeout(() => { activeSheet.classList.remove('is-active'); syncModalOverlayState(); }, 220);
     if (target === 'modal-item' && editingItemId) {
       const returnId = editingItemId;
       editingItemId = null;
@@ -8172,8 +8188,13 @@ function enableSwipeToClose(sheet) {
     let el = e.target;
     while (el && el !== sheet) {
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.dataset?.preventSwipeClose) return;
-      const overflowY = window.getComputedStyle(el).overflowY;
+      const cs = window.getComputedStyle(el);
+      const overflowY = cs.overflowY;
       if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight) {
+        return;
+      }
+      const overflowX = cs.overflowX;
+      if ((overflowX === 'auto' || overflowX === 'scroll') && el.scrollWidth > el.clientWidth) {
         return;
       }
       el = el.parentElement;
@@ -8326,7 +8347,7 @@ function selectSlotItem(slot, itemId) {
   if (backfillDraft) {
     backfillDraft[slot] = itemId;
     renderBackfillModal();
-    openModal('modal-backfill');
+    closeModal();
   } else {
     setTodaySlot(slot, itemId);
     closeModal();
@@ -8501,7 +8522,7 @@ let tryonTitleClickTimer = null;
 let tryonTitleClickCount = 0;
 
 function handleTryonTitleClick() {
-  const extraCats = ['outer', 'accessory', 'hat', 'pajamaTop', 'sportPants', 'pajamaBottom'];
+  const extraCats = ['outer', 'shoes', 'accessory', 'hat', 'pajamaTop', 'sportPants', 'pajamaBottom'];
   if (extraCats.includes(tryonCurrentSlot)) {
     const idx = extraCats.indexOf(tryonCurrentSlot);
     const nextCat = extraCats[(idx + 1) % extraCats.length];
@@ -8837,7 +8858,7 @@ function openExtrasPicker() {
   const chipsWrap = document.getElementById('tryonCategoryChips');
   chipsWrap.classList.remove('is-hidden');
   chipsWrap.innerHTML = '';
-  ['outer', 'accessory', 'hat', 'pajamaTop', 'sportPants', 'pajamaBottom'].forEach((cat, i) => {
+  ['outer', 'shoes', 'accessory', 'hat', 'pajamaTop', 'sportPants', 'pajamaBottom'].forEach((cat, i) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'chip' + (i === 0 ? ' is-active' : '');
@@ -9293,27 +9314,33 @@ function openManagePropsModal(propType) {
       });
 
       row.querySelector('.btn-del-prop').addEventListener('click', () => {
-        if (!confirm(`確定要刪除${propNames[propType]}「${item.name}」嗎？相關單品將移除此${propNames[propType]}。`)) return;
-        if (propType === 'color') {
-          state.items.forEach(it => {
-            if (it.color === item.name) { it.color = ''; it.colorHex = ''; it.colorFamily = ''; }
-          });
-        } else if (propType === 'brand') {
-          state.items.forEach(it => {
-            if (it.brand === item.name) { it.brand = ''; it.brandIcon = null; }
-          });
-        } else if (propType === 'tag') {
-          state.items.forEach(it => {
-            if (it.tags) it.tags = it.tags.filter(t => t !== item.name);
-          });
-          state.wishlist.forEach(it => {
-            if (it.tags) it.tags = it.tags.filter(t => t !== item.name);
-          });
-        }
-        saveState({ action: `刪除${propNames[propType]}「${item.name}」` });
-        renderAll();
-        openManagePropsModal(propType);
-        toast(`已刪除「${item.name}」`);
+        const pType = propType;
+        const pName = item.name;
+        openConfirm(`刪除${propNames[pType]}「${pName}」？`, `相關單品將移除此${propNames[pType]}。`, [
+          { label: '取消', kind: 'secondary', returnTo: 'modal-manage-props' },
+          { label: '刪除', kind: 'danger', returnTo: 'modal-manage-props', onClick: () => {
+            if (pType === 'color') {
+              state.items.forEach(it => {
+                if (it.color === pName) { it.color = ''; it.colorHex = ''; it.colorFamily = ''; }
+              });
+            } else if (pType === 'brand') {
+              state.items.forEach(it => {
+                if (it.brand === pName) { it.brand = ''; it.brandIcon = null; }
+              });
+            } else if (pType === 'tag') {
+              state.items.forEach(it => {
+                if (it.tags) it.tags = it.tags.filter(t => t !== pName);
+              });
+              state.wishlist.forEach(it => {
+                if (it.tags) it.tags = it.tags.filter(t => t !== pName);
+              });
+            }
+            saveState({ action: `刪除${propNames[pType]}「${pName}」` });
+            renderAll();
+            openManagePropsModal(pType);
+            toast(`已刪除「${pName}」`);
+          } }
+        ]);
       });
 
       container.appendChild(row);
@@ -10885,8 +10912,8 @@ function wireEvents() {
     openConfirm('永久刪除？', `已選 ${n} 件單品，此動作無法復原`, [
       { label: '取消', kind: 'secondary' },
       { label: '刪除', kind: 'danger', onClick: () => {
-        state.items = state.items.filter(i => !uiSelectedIds.has(i.id));
-        saveState({ action: `刪除 ${n} 件單品` });
+        const idsToDelete = Array.from(uiSelectedIds);
+        idsToDelete.forEach(id => deleteItemPermanently(id));
         setSelectMode(false);
         renderAll();
         toast(`已刪除 ${n} 件單品`);
@@ -11549,13 +11576,17 @@ function wireEvents() {
 
   document.getElementById('btnDeleteHaircut')?.addEventListener('click', () => {
     if (!editingHaircutId) return;
-    if (confirm('確定要刪除這筆髮型記錄嗎？')) {
-      state.haircuts = (state.haircuts || []).filter(x => x.id !== editingHaircutId);
-      saveState();
-      renderHairstyleSection();
-      forceCloseModal({ skipPersist: true });
-      toast('已刪除髮型記錄');
-    }
+    const targetId = editingHaircutId;
+    openConfirm('刪除這筆髮型記錄？', '刪除後無法復原。', [
+      { label: '取消', kind: 'secondary' },
+      { label: '刪除', kind: 'danger', onClick: () => {
+        state.haircuts = (state.haircuts || []).filter(x => x.id !== targetId);
+        saveState();
+        renderHairstyleSection();
+        forceCloseModal({ skipPersist: true });
+        toast('已刪除髮型記錄');
+      } }
+    ]);
   });
 
   // skincare tracker events
@@ -11612,14 +11643,18 @@ function wireEvents() {
 
   document.getElementById('btnDeleteSkincare')?.addEventListener('click', () => {
     if (!editingSkincareId) return;
-    if (confirm('確定要刪除這筆保養紀錄嗎？')) {
-      state.skincare = (state.skincare || []).filter(x => x.id !== editingSkincareId);
-      saveState();
-      renderSkincareSection();
-      renderHistory();
-      forceCloseModal({ skipPersist: true });
-      toast('已刪除保養紀錄');
-    }
+    const targetId = editingSkincareId;
+    openConfirm('刪除這筆保養紀錄？', '刪除後無法復原。', [
+      { label: '取消', kind: 'secondary' },
+      { label: '刪除', kind: 'danger', onClick: () => {
+        state.skincare = (state.skincare || []).filter(x => x.id !== targetId);
+        saveState();
+        renderSkincareSection();
+        renderHistory();
+        forceCloseModal({ skipPersist: true });
+        toast('已刪除保養紀錄');
+      } }
+    ]);
   });
 
   document.getElementById('btnUnsavedDiscard').addEventListener('click', () => {
@@ -11666,11 +11701,20 @@ function wireEvents() {
     if (editingItemId) { formDirty = false; retireItem(editingItemId); closeModal(); }
   });
   document.getElementById('btnDeleteItem').addEventListener('click', () => {
-    if (editingItemId && confirm('確定要永久刪除這件單品嗎？此動作無法復原。')) {
-      formDirty = false;
-      deleteItemPermanently(editingItemId);
-      closeModal();
-    }
+    if (!editingItemId) return;
+    const targetId = editingItemId;
+    openConfirm('永久刪除單品？', '此動作無法復原，確定要永久刪除這件單品嗎？', [
+      { label: '取消', kind: 'secondary' },
+      { label: '永久刪除', kind: 'danger', onClick: () => {
+        formDirty = false;
+        modalReturnTo = null;
+        modalStack = [];
+        deleteItemPermanently(targetId);
+        unmountEditFormFromDetailDrawer();
+        forceCloseModal();
+        toast('已永久刪除單品');
+      } }
+    ]);
   });
 
   // laundry day (whole-basket cadence)
@@ -12003,7 +12047,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v143';
+const CURRENT_APP_VERSION = 'v144';
 
 function checkVersionUpdateNotice() {
   const K = 'wm_seen_version';
@@ -12609,15 +12653,18 @@ function setupSandboxInteractions() {
   if (btnClear) {
     btnClear.onclick = () => {
       if (!state.sandboxItems || state.sandboxItems.length === 0) return;
-      if (confirm('確定清空沙盒畫布上的所有單品嗎？')) {
-        pushSandboxHistory();
-        state.sandboxItems = [];
-        selectedSandboxItemId = null;
-        hideSandboxToolbar();
-        saveState();
-        renderSandboxCanvas();
-        toast('畫布已清空');
-      }
+      openConfirm('清空畫布？', '確定清空沙盒畫布上的所有單品嗎？此動作可於畫布中復原。', [
+        { label: '取消', kind: 'secondary' },
+        { label: '清空', kind: 'danger', onClick: () => {
+          pushSandboxHistory();
+          state.sandboxItems = [];
+          selectedSandboxItemId = null;
+          hideSandboxToolbar();
+          saveState();
+          renderSandboxCanvas();
+          toast('畫布已清空');
+        } }
+      ]);
     };
   }
 
@@ -12742,17 +12789,23 @@ function renderSandboxManagerModal() {
 
     row.querySelector('.btn-del-sb')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!confirm(`確定要刪除「${sb.name}」及其畫布單品嗎？`)) return;
-      state.sandboxes = state.sandboxes.filter(s => s.id !== sb.id);
-      if (state.currentSandboxId === sb.id) {
-        state.currentSandboxId = state.sandboxes[0]?.id || 'sb_default';
-        state.sandboxItems = getCurrentSandbox().items;
-      }
-      saveState({ action: `刪除沙盒「${sb.name}」` });
-      renderSandboxCanvas();
-      updateSandboxHeaderName();
-      renderSandboxManagerModal();
-      toast(`已刪除「${sb.name}」`);
+      const sbId = sb.id;
+      const sbName = sb.name;
+      openConfirm(`刪除「${sbName}」？`, `確定要刪除「${sbName}」及其畫布單品嗎？此動作無法復原。`, [
+        { label: '取消', kind: 'secondary', returnTo: 'modal-sandbox-manager' },
+        { label: '刪除', kind: 'danger', returnTo: 'modal-sandbox-manager', onClick: () => {
+          state.sandboxes = state.sandboxes.filter(s => s.id !== sbId);
+          if (state.currentSandboxId === sbId) {
+            state.currentSandboxId = state.sandboxes[0]?.id || 'sb_default';
+            state.sandboxItems = getCurrentSandbox().items;
+          }
+          saveState({ action: `刪除沙盒「${sbName}」` });
+          renderSandboxCanvas();
+          updateSandboxHeaderName();
+          renderSandboxManagerModal();
+          toast(`已刪除「${sbName}」`);
+        } }
+      ]);
     });
 
     listEl.appendChild(row);

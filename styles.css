@@ -3725,6 +3725,29 @@ body.night-page input[type="range"]::-moz-range-track {
   background: var(--color-line);
   color: var(--color-ink);
 }
+.filter-header-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-2);
+  color: var(--color-ink-soft);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  line-height: 1;
+  transition: all 120ms ease;
+  box-sizing: border-box;
+}
+.filter-header-action-btn:active {
+  background: var(--color-line);
+  color: var(--color-ink);
+}
 .filter-color-chips .chip {
   display: inline-flex;
   align-items: center;
@@ -5793,28 +5816,22 @@ button.scene-weather:active { transform: scale(0.97); }
   border: none !important;
 }
 
-/* AI 生圖類別選擇膠囊元件（固定寬度使第 5 個膠囊微露，提示橫向滾動） */
+/* AI 生圖類別選擇膠囊元件（自適應折行顯示，確保鞋款、帽款等所有類別一目了然） */
 .ai-cat-chips-scroll {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-.ai-cat-chips-scroll::-webkit-scrollbar {
-  display: none;
+  padding-bottom: 4px;
 }
 .btn-ai-cat {
-  flex: 0 0 72px;
-  width: 72px;
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 36px;
-  padding: 0 6px;
-  border-radius: 18px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
   border: 1px solid var(--color-line);
   background: var(--color-surface);
   color: var(--color-ink);
