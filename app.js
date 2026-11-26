@@ -1244,7 +1244,7 @@ function defaultState() {
       avatar: '',
       weather: { city: '', latitude: null, longitude: null, timezone: 'auto', current: null, updatedAt: 0, tempDropThreshold: 4, alertEnabled: true, forecast: null, forecastStatus: '' },
       outfitLayout: normalizeOutfitLayout(OUTFIT_LAYOUT_DEFAULTS),
-      washThresholds: { bottom: 3, outer: 5, shoes: 8, hat: 8, accessory: 8, pajama: 14 },
+      washThresholds: { top: 1, bottom: 3, outer: 5, shoes: 8, hat: 8, accessory: 8, pajama: 14 },
       categoryAspect: { top: '1:1', bottom: '3:4', outer: '1:1', shoes: '1:1', hat: '1:1', accessory: '1:1' },
     },
     items: JSON.parse(JSON.stringify(typeof SEED_ITEMS !== 'undefined' ? SEED_ITEMS : [])),
@@ -1826,16 +1826,47 @@ function getThreshold(category) {
   if (v === null || v === 0) return Infinity; // 0 or null: never mark dirty from wear count alone
   return v ?? 5;
 }
+function getItemWornDates(item) {
+  if (!item) return [];
+  const dates = new Set();
+  if (Array.isArray(item.wearHistory)) {
+    item.wearHistory.forEach(d => { if (typeof d === 'string' && d) dates.add(d); });
+  }
+  (state.ootdHistory || []).forEach(e => {
+    if (!e || !e.date) return;
+    for (const slot of ALL_SLOTS) {
+      if (e[slot] === item.id) {
+        dates.add(e.date);
+        break;
+      }
+    }
+  });
+  if (state.today && state.today.date) {
+    for (const slot of ALL_SLOTS) {
+      if (state.today[slot] === item.id) {
+        dates.add(state.today.date);
+        break;
+      }
+    }
+  }
+  const lastWash = item.lastWashedDate || '';
+  return Array.from(dates).filter(d => !lastWash || d > lastWash).sort().reverse();
+}
+
+function getItemDaysWorn(item) {
+  if (!item) return 0;
+  const wornDates = getItemWornDates(item);
+  return Math.max(wornDates.length, item.wearCount || 0, (item.status === 'dirty' || item.status === 'resting') ? 1 : 0);
+}
+
 function computeStatusAfterWear(item) {
   if ((item.wearCount || 0) <= 0) return 'clean';
   const override = item.washThresholdOverride;
   if (override !== null && override !== undefined && Number.isFinite(Number(override)) && Number(override) > 0) {
     return item.wearCount >= Number(override) ? 'dirty' : 'resting';
   }
-  if (item.category === 'top') return 'dirty';
   const threshold = getThreshold(item.category);
-  if (item.category === 'bottom' || item.category === 'pajamaTop' || item.category === 'pajamaBottom') {
-    // tops (immediate dirty), pants & pajamas (threshold) use the temp-rack/resting stage
+  if (item.category === 'top' || item.category === 'bottom' || item.category === 'pajamaTop' || item.category === 'pajamaBottom') {
     return item.wearCount >= threshold ? 'dirty' : 'resting';
   }
   // outer/shoes/hat/accessory: no "resting" holding stage — clean until the
@@ -3027,6 +3058,22 @@ async function refreshWeather(force = false) {
     if (cwaRes.ok) {
       const cwaData = await cwaRes.json();
       if (cwaData && cwaData.success && cwaData.current) {
+        if (!cwaData.dailyTrend || !cwaData.dailyTrend.times?.length) {
+          try {
+            const trendRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(w.latitude)}&longitude=${encodeURIComponent(w.longitude)}&daily=temperature_2m_max,temperature_2m_min,weather_code&past_days=14&forecast_days=7&timezone=auto`);
+            if (trendRes.ok) {
+              const trendData = await trendRes.json();
+              if (trendData?.daily?.time) {
+                cwaData.dailyTrend = {
+                  times: trendData.daily.time || [],
+                  maxs: trendData.daily.temperature_2m_max || [],
+                  mins: trendData.daily.temperature_2m_min || [],
+                  codes: trendData.daily.weather_code || []
+                };
+              }
+            }
+          } catch (_) {}
+        }
         await applyWeatherPayload(cwaData.current, cwaData, 'Asia/Taipei');
         return;
       }
@@ -3187,14 +3234,15 @@ function renderWeatherDetailModal() {
 
   const tRangeEl = document.getElementById('wdTodayRange');
   const yRangeEl = document.getElementById('wdYesterdayRange');
-  if (tRangeEl) tRangeEl.textContent = `今日全日：${formatTempRange(detail.todayMin, detail.todayMax)}`;
-  if (yRangeEl) yRangeEl.textContent = `昨日全日：${formatTempRange(detail.yesterdayMin, detail.yesterdayMax)}`;
+  if (tRangeEl) tRangeEl.textContent = formatTempRange(detail.todayMin, detail.todayMax) || '—';
+  if (yRangeEl) yRangeEl.textContent = formatTempRange(detail.yesterdayMin, detail.yesterdayMax) || '—';
 
   // 雙排逐時氣象列表（向左可滑動接續昨天 vs 前天）
   renderWeatherHourlyDualStrip(detail, nowHour);
 
   // 過去兩週與未來趨勢折線圖
   renderWeatherTrendChart(detail.dailyTrend);
+  ensureDailyTrendLoaded();
 }
 
 function renderWeatherHourlyDualStrip(detail, nowHour) {
@@ -3360,6 +3408,37 @@ function renderWeatherTrendChart(trend) {
       container.scrollLeft = scrollPos;
     }
   });
+}
+
+let isFetchingDailyTrend = false;
+async function ensureDailyTrendLoaded() {
+  const w = state.profile?.weather;
+  if (!w || !w.latitude || !w.longitude || isFetchingDailyTrend) return;
+  const detail = w.detailCache || {};
+  if (detail.dailyTrend && Array.isArray(detail.dailyTrend.times) && detail.dailyTrend.times.length) {
+    return;
+  }
+  isFetchingDailyTrend = true;
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(w.latitude)}&longitude=${encodeURIComponent(w.longitude)}&daily=temperature_2m_max,temperature_2m_min,weather_code&past_days=14&forecast_days=7&timezone=auto`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.daily?.time) {
+        detail.dailyTrend = {
+          times: data.daily.time || [],
+          maxs: data.daily.temperature_2m_max || [],
+          mins: data.daily.temperature_2m_min || [],
+          codes: data.daily.weather_code || []
+        };
+        w.detailCache = detail;
+        saveState({ skipHistory: true });
+        renderWeatherTrendChart(detail.dailyTrend);
+      }
+    }
+  } catch (_) {}
+  finally {
+    isFetchingDailyTrend = false;
+  }
 }
 
 async function refreshCurrentLocationAndWeather() {
@@ -3657,8 +3736,7 @@ function renderChipList(listId, emptyId, items, opts) {
     
     let textHtml = '';
     if (opts && opts.isLaundry) {
-      const wornDates = (item.wearHistory || []).filter(d => !item.lastWashedDate || d > item.lastWashedDate);
-      const daysWorn = wornDates.length > 0 ? new Set(wornDates).size : (item.wearCount || 1);
+      const daysWorn = getItemDaysWorn(item);
       textHtml = `${escapeHtml(item.name)}・已穿 ${daysWorn} 天`;
     } else {
       textHtml = `${escapeHtml(item.name)}（${item.wearCount || 0}次）`;
@@ -4428,8 +4506,7 @@ function buildItemCard(item, opts) {
   let infoHtml = '';
   const brandMarkup = itemCardBrandMarkup(item, 'tiny');
   if (opts && opts.laundryMode) {
-    const wornDates = (item.wearHistory || []).filter(d => !item.lastWashedDate || d > item.lastWashedDate);
-    const daysWorn = wornDates.length > 0 ? new Set(wornDates).size : (item.wearCount || 1);
+    const daysWorn = getItemDaysWorn(item);
     const lastWashStr = item.lastWashedDate ? fmtDate(item.lastWashedDate) : (item.washHistory && item.washHistory[0]?.date ? fmtDate(item.washHistory[0].date) : '無紀錄');
     infoHtml = `
       ${brandMarkup}
@@ -4452,13 +4529,8 @@ function buildItemCard(item, opts) {
   }
 
   const restingWornCount = (() => {
-    if (item.wearHistory && item.wearHistory.length > 0) {
-      const recentWorn = item.lastWashedDate
-        ? item.wearHistory.filter(d => d > item.lastWashedDate)
-        : item.wearHistory;
-      if (recentWorn.length > 0) return new Set(recentWorn).size;
-    }
-    return item.wearCount || 1;
+    const days = getItemDaysWorn(item);
+    return days > 0 ? days : (item.wearCount || 1);
   })();
 
   let cornerMarkup = '';
@@ -5018,6 +5090,26 @@ function openDayDetail(dateStr, entry) {
       { label: '刪除', kind: 'danger', onClick: () => {
         if (isToday) {
           ALL_SLOTS.forEach(s => { if (state.today[s]) setTodaySlot(s, null); });
+        } else {
+          const targetEntry = state.ootdHistory.find(e => e.date === dateStr);
+          if (targetEntry) {
+            ALL_SLOTS.forEach(s => {
+              const itemId = targetEntry[s];
+              if (itemId) {
+                const it = findItem(itemId);
+                if (it) {
+                  it.totalWearCount = Math.max(0, (it.totalWearCount || 0) - 1);
+                  if (Array.isArray(it.wearHistory)) {
+                    it.wearHistory = it.wearHistory.filter(d => d !== dateStr);
+                  }
+                  if (!it.lastWashedDate || dateStr > it.lastWashedDate) {
+                    it.wearCount = Math.max(0, (it.wearCount || 0) - 1);
+                  }
+                  it.status = computeStatusAfterWear(it);
+                }
+              }
+            });
+          }
         }
         state.ootdHistory = state.ootdHistory.filter(e => e.date !== dateStr);
         saveState({ action: `刪除 ${formatDayWithWeekday(dateStr)} 穿搭` });
@@ -6213,16 +6305,16 @@ function getItemWearHistoryEntries(item) {
     }
   });
 
-  if (Array.isArray(item.wearHistory)) {
-    item.wearHistory.forEach(d => {
-      if (!coveredDates.has(d)) {
-        entries.push({
-          type: 'single',
-          date: d
-        });
-      }
-    });
-  }
+  const allWorn = getItemWornDates(item);
+  allWorn.forEach(d => {
+    if (!coveredDates.has(d)) {
+      entries.push({
+        type: 'single',
+        date: d
+      });
+      coveredDates.add(d);
+    }
+  });
 
   entries.sort((a, b) => {
     const dateA = a.startDate || a.date;
@@ -6764,6 +6856,7 @@ function readSettingsDraft() {
     return isNaN(n) ? fallback : n;
   };
   state.profile.washThresholds = {
+    top: readVal('valThresholdTop', state.profile.washThresholds?.top ?? 1),
     bottom: readVal('valThresholdBottom', state.profile.washThresholds?.bottom ?? 3),
     outer: readVal('valThresholdOuter', state.profile.washThresholds?.outer ?? 5),
     shoes: readVal('valThresholdShoes', state.profile.washThresholds?.shoes ?? 8),
@@ -10409,10 +10502,41 @@ function wireEvents() {
         setTodaySlot(s, entry[s] || null);
       });
     } else {
+      const prevEntry = state.ootdHistory.find(e => e.date === entry.date);
+      if (prevEntry) {
+        ALL_SLOTS.forEach(s => {
+          const oldId = prevEntry[s];
+          const newId = entry[s];
+          if (oldId && oldId !== newId) {
+            const oldIt = findItem(oldId);
+            if (oldIt) {
+              oldIt.totalWearCount = Math.max(0, (oldIt.totalWearCount || 0) - 1);
+              if (Array.isArray(oldIt.wearHistory)) {
+                oldIt.wearHistory = oldIt.wearHistory.filter(d => d !== entry.date);
+              }
+              if (!oldIt.lastWashedDate || entry.date > oldIt.lastWashedDate) {
+                oldIt.wearCount = Math.max(0, (oldIt.wearCount || 0) - 1);
+              }
+              oldIt.status = computeStatusAfterWear(oldIt);
+            }
+          }
+        });
+      }
       ALL_SLOTS.forEach(s => {
         if (entry[s]) {
           const it = findItem(entry[s]);
-          if (it) it.totalWearCount = (it.totalWearCount || 0) + 1;
+          if (it) {
+            const alreadyHasDate = Array.isArray(it.wearHistory) && it.wearHistory.includes(entry.date);
+            if (!alreadyHasDate) {
+              it.totalWearCount = (it.totalWearCount || 0) + 1;
+              it.wearHistory = it.wearHistory || [];
+              it.wearHistory.push(entry.date);
+              it.wearHistory.sort().reverse();
+              if (!it.lastWashedDate || entry.date > it.lastWashedDate) {
+                it.wearCount = (it.wearCount || 0) + 1;
+              }
+            }
+          }
         }
       });
       const existingIdx = state.ootdHistory.findIndex(e => e.date === entry.date);
@@ -12047,7 +12171,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v144';
+const CURRENT_APP_VERSION = 'v145';
 
 function checkVersionUpdateNotice() {
   const K = 'wm_seen_version';
@@ -13031,6 +13155,7 @@ function syncThresholdCardsUI() {
       if (unitEl && unitEl.classList.contains('tc-unit')) unitEl.style.display = '';
     }
   };
+  setCardVal('valThresholdTop', t.top ?? 1);
   setCardVal('valThresholdBottom', t.bottom ?? 3);
   setCardVal('valThresholdOuter', t.outer ?? 5);
   setCardVal('valThresholdShoes', t.shoes ?? 8);
@@ -13056,7 +13181,7 @@ function wireThresholdSteppers() {
         state.consumables?.forEach(c => { if (isTowelId(c.id)) c.cycleDays = cur; });
       } else {
         state.profile.washThresholds = state.profile.washThresholds || {};
-        let cur = state.profile.washThresholds[key] ?? 3;
+        let cur = state.profile.washThresholds[key] ?? (key === 'top' ? 1 : 3);
         cur = Math.min(30, Math.max(0, cur + step));
         state.profile.washThresholds[key] = cur;
       }
