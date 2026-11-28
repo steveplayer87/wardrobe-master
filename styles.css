@@ -2906,6 +2906,53 @@ body.night-page input[type="range"]::-moz-range-track {
   margin: 10px 0 14px;
   flex-wrap: wrap;
 }
+
+/* Garment Care Guide Card (Tops only) */
+.wash-guide-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-card);
+  margin-bottom: 16px;
+}
+.wash-guide-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: rgba(44, 76, 133, 0.08);
+  color: var(--color-denim-deep);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.wash-guide-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.wash-guide-body {
+  flex: 1;
+  min-width: 0;
+}
+.wash-guide-title {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--color-ink);
+  line-height: 1.35;
+}
+.wash-guide-desc {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+  line-height: 1.55;
+}
 .btn-care {
   flex: 1;
   min-width: 140px;
@@ -5335,8 +5382,9 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 
 #modal-laundry .laundry-consumable-row .rack-chip-thumb { width: 20px; height: 20px; border-radius: 50%; padding: 4px; }
 #modal-laundry .laundry-consumable-row .laundry-chip-status { font-size: 10px; }
 
-/* Sticky bottom actions bar in Laundry modal */
-#modal-laundry .settings-actions {
+/* Sticky bottom actions bar in Laundry & Filter modals */
+#modal-laundry .settings-actions,
+#modal-filter .settings-actions {
   position: sticky;
   bottom: calc(-24px - var(--safe-bottom));
   margin: 16px -20px calc(-24px - var(--safe-bottom));
@@ -5344,10 +5392,33 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 
   background: linear-gradient(180deg, rgba(245, 248, 249, 0) 0%, rgba(245, 248, 249, 0.95) 26%, var(--color-bg) 100%);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
   z-index: 50;
 }
 #modal-laundry .settings-actions .btn-primary,
-#modal-laundry .settings-actions .btn-secondary {
+#modal-laundry .settings-actions .btn-secondary,
+#modal-filter .settings-actions .btn-primary,
+#modal-filter .settings-actions .btn-secondary {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin-top: 0 !important;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 4px 14px rgba(28, 35, 51, 0.12);
 }
 /* Weather settings should composite independently, preventing unrelated wardrobe imagery flashing through during dismissal. */

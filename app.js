@@ -1329,6 +1329,207 @@ async function idbSet(key, val) {
   }
 }
 
+/* ============================================================
+   WASH CARE TIERS & PRESET MATERIAL ANALYSIS (TOPS ONLY)
+   ============================================================ */
+const WASH_CARE_TIERS = {
+  daily_cotton: {
+    id: 'daily_cotton',
+    title: '洗衣袋冷水機洗・自然陰乾',
+    desc: '一般純棉、素面衛衣或 Polo 較為耐洗，建議裝入洗衣袋並以 30°C 以下冷水柔洗，能減少領口變形與布面起毛球；避免高溫烘乾縮水。',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18l-1.8 11a2 2 0 0 1-2 1.7H6.8a2 2 0 0 1-2-1.7L3 6Z"/><path d="M4.2 10.5c1.6-1.1 3.2-1.1 4.8 0s3.2 1.1 4.8 0 3.2-1.1 4.8 0"/><circle cx="12" cy="14.5" r="0.8" fill="currentColor" stroke="none"/></svg>`
+  },
+  printed_graphic: {
+    id: 'printed_graphic',
+    title: '反面入袋・防印花龜裂洗',
+    desc: '衣物帶有膠印或大面積圖案，洗前請翻至反面裝入細網洗衣袋，以冷水輕柔機洗並避免浸泡過久；嚴禁高溫烘乾與漂白，以防印花龜裂或沾黏。',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 6v5.2c0 5 3.2 8.7 7.5 10 4.3-1.3 7.5-5 7.5-10V6L12 2.8Z"/><path d="M8.8 12.2c1.1-.8 2.1-.8 3.2 0s2.1.8 3.2 0"/></svg>`
+  },
+  crisp_shirt: {
+    id: 'crisp_shirt',
+    title: '扣鈕裝袋・低轉速防皺洗',
+    desc: '襯衫平織與輕薄混紡布料易產生折痕與領片拉扯。洗前請扣好鈕扣裝入洗衣袋，選用冷水柔洗及低轉速短時間脫水；洗後趁微濕抖平吊掛陰乾。',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/><path d="M12 6.5v15"/></svg>`
+  },
+  knit_sweater: {
+    id: 'knit_sweater',
+    title: '冷水手洗／羊毛模式・平鋪陰乾',
+    desc: '針織與毛線織物吸水後極易因垂墜拉長變形。建議以 30°C 以下冷水搭配中性洗劑輕壓手洗（或裝細網袋選柔洗模式），切勿擰乾，用毛巾壓乾後平鋪陰乾。',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5h18l-1.5 7.2a2 2 0 0 1-2 1.6H6.5a2 2 0 0 1-2-1.6L3 10.5Z"/><path d="M7.5 10.5V7a1.5 1.5 0 0 1 3 0v3.5M10.5 6.5V4.8a1.5 1.5 0 0 1 3 0v5.7M13.5 7.5a1.5 1.5 0 0 1 3 0v3"/></svg>`
+  },
+  delicate_natural: {
+    id: 'delicate_natural',
+    title: '柔細手洗・平放低溫陰乾',
+    desc: '蠶絲、亞麻或精細混紡材質對摩擦與高溫極為敏感。建議冷水單獨輕柔手洗，使用中性手洗精且不浸泡搓揉，洗後陰涼平放風乾並避免日曬。',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6c3.2 4.3 5.5 7.4 5.5 10.7a5.5 5.5 0 1 1-11 0c0-3.3 2.3-6.4 5.5-10.7Z"/><path d="M9.6 14.5a2.6 2.6 0 0 0 2.4 2.3"/></svg>`
+  }
+};
+
+// Direct image-verified material & care tier mapping for existing wardrobe tops (inspected front & back).
+const PRESET_TOP_CARE_MAP = {
+  'seed-001': { careTier: 'crisp_shirt', material: '聚酯混紡／襯衫布' },
+  'seed-003': { careTier: 'printed_graphic', material: '純棉（印花）' },
+  'seed-004': { careTier: 'knit_sweater', material: '針織混紡' },
+  'seed-005': { careTier: 'printed_graphic', material: '厚棉（胸前印花）' },
+  'seed-006': { careTier: 'daily_cotton', material: '純棉' },
+  'seed-008': { careTier: 'crisp_shirt', material: '皺摺輕薄混紡' },
+  'seed-009': { careTier: 'printed_graphic', material: '純棉（雙面印花）' },
+  'seed-011': { careTier: 'crisp_shirt', material: '棉質襯衫布' },
+  'seed-012': { careTier: 'daily_cotton', material: '純棉（厚磅）' },
+  'seed-014': { careTier: 'printed_graphic', material: '純棉（雙面印花）' },
+  'seed-015': { careTier: 'printed_graphic', material: '機能混紡（雙面印花）' },
+  'seed-018': { careTier: 'daily_cotton', material: '棉質衛衣布' },
+  'seed-019': { careTier: 'knit_sweater', material: '針織毛線' },
+  'seed-025': { careTier: 'printed_graphic', material: '純棉（印花）' },
+  'seed-026': { careTier: 'daily_cotton', material: '棉質珠地布' },
+  'seed-029': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'seed-031': { careTier: 'crisp_shirt', material: '滑面聚酯混紡' },
+  'seed-032': { careTier: 'crisp_shirt', material: '聚酯混紡襯衫布' },
+  'seed-033': { careTier: 'crisp_shirt', material: '輕薄混紡襯衫布' },
+  'seed-034': { careTier: 'crisp_shirt', material: '棉質襯衫布' },
+  'seed-035': { careTier: 'knit_sweater', material: '粗針織棉' },
+  'seed-038': { careTier: 'knit_sweater', material: '針織棉混紡' },
+  'seed-041': { careTier: 'crisp_shirt', material: '棉質襯衫布' },
+  'seed-042': { careTier: 'crisp_shirt', material: '斜紋平織混紡' },
+  'seed-043': { careTier: 'crisp_shirt', material: '斜紋平織混紡' },
+  'seed-048': { careTier: 'knit_sweater', material: '針織毛衣' },
+  'seed-051': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'seed-053': { careTier: 'daily_cotton', material: '純棉毛圈衛衣' },
+  'seed-054': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'seed-056': { careTier: 'crisp_shirt', material: '混紡襯衫布' },
+  'seed-058': { careTier: 'crisp_shirt', material: '棉質襯衫布' },
+  'seed-059': { careTier: 'daily_cotton', material: '棉／AIRism 機能混紡' },
+  'seed-060': { careTier: 'crisp_shirt', material: '滑面混紡襯衫布' },
+  'seed-061': { careTier: 'crisp_shirt', material: '滑面聚酯混紡' },
+  'seed-064': { careTier: 'knit_sweater', material: '針織棉' },
+  'seed-065': { careTier: 'daily_cotton', material: '棉質衛衣' },
+  'seed-074': { careTier: 'printed_graphic', material: '純棉（印花）' },
+  'seed-076': { careTier: 'printed_graphic', material: '純棉（雙面印花）' },
+  'seed-077': { careTier: 'crisp_shirt', material: '棉質襯衫布' },
+  'seed-083': { careTier: 'printed_graphic', material: '純棉（印花）' },
+  'seed-084': { careTier: 'daily_cotton', material: '純棉' },
+  'seed-087': { careTier: 'knit_sweater', material: '針織羊毛混紡' },
+  'seed-093': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'seed-095': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'seed-096': { careTier: 'printed_graphic', material: '純棉（雙面印花）' },
+  'seed-106': { careTier: 'crisp_shirt', material: '人造絲／花襯衫布' },
+  'seed-107': { careTier: 'daily_cotton', material: '純棉' },
+  'seed-109': { careTier: 'daily_cotton', material: '純棉毛圈衛衣' },
+  'seed-110': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'seed-111': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'muavgvgcrezqq1': { careTier: 'printed_graphic', material: '純棉（印花）' },
+  'muay504zyjpnw4': { careTier: 'printed_graphic', material: '純棉（雙面印花）' },
+  'mv6ftr1vsr62uj': { careTier: 'crisp_shirt', material: '棉質平織襯衫布' },
+  'mvixt1qlwq0nfz': { careTier: 'printed_graphic', material: '純棉（雙面印花）' },
+  'mvj2pgn0lrit51': { careTier: 'crisp_shirt', material: '棉質襯衫布' },
+  'mvp9pkkgndffhd': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'mvqxdlozoz5i62': { careTier: 'daily_cotton', material: '純棉' },
+  'mvrr5g2qb2obkb': { careTier: 'printed_graphic', material: '棉質衛衣（印花）' },
+  'mvxj8zf8cfy5zy': { careTier: 'daily_cotton', material: '純棉' },
+  'mw7lvah3pl5kt1': { careTier: 'daily_cotton', material: '純棉' },
+  'mwisn1dc6d2suh': { careTier: 'printed_graphic', material: '棉質衛衣（雙面印花）' },
+  'mwipvxwfpnwx1w': { careTier: 'printed_graphic', material: '棉質衛衣（雙面印花）' }
+};
+
+function inferTopCareTier(item) {
+  if (!item || item.category !== 'top') return null;
+  const mat = String(item.material || '');
+  const name = String(item.name || '');
+  const tags = Array.isArray(item.tags) ? item.tags.join(' ') : '';
+  const combined = `${mat} ${name} ${tags}`;
+
+  if (mat.includes('蠶絲') || mat.includes('絲質') || mat.includes('亞麻') || mat.includes('天絲') || mat.includes('莫代爾')) {
+    return 'delicate_natural';
+  }
+  if (mat.includes('羊毛') || mat.includes('針織') || /毛衣|針織/.test(combined)) {
+    return 'knit_sweater';
+  }
+  if (/印花|圖案|雙面/.test(mat) || /印花|社服|情侶衣|卡通|kaws|keith|ac\/dc|膽大黨|大力水手|滑板|屁孩/i.test(combined)) {
+    return 'printed_graphic';
+  }
+  if (/襯衫|古巴襯|罩衫/.test(combined)) {
+    return 'crisp_shirt';
+  }
+  if (item.imageBack) {
+    return 'printed_graphic';
+  }
+  return 'daily_cotton';
+}
+
+function resolveTopCareGuide(item) {
+  if (!item || item.category !== 'top') return null;
+  const preset = PRESET_TOP_CARE_MAP[item.id];
+  const tierId = (item.careTier && WASH_CARE_TIERS[item.careTier])
+    ? item.careTier
+    : (preset?.careTier && !item.materialEditedByUser ? preset.careTier : inferTopCareTier(item));
+  return WASH_CARE_TIERS[tierId] || WASH_CARE_TIERS.daily_cotton;
+}
+
+async function analyzeTopGarmentCareFromImage(item) {
+  if (!item || item.category !== 'top' || !item.image || PRESET_TOP_CARE_MAP[item.id]) return;
+  const apiKey = state.geminiApiKey || localStorage.getItem('gemini_api_key');
+  if (!apiKey) return;
+  try {
+    let base64Data = '';
+    let mimeType = 'image/png';
+    if (String(item.image).startsWith('data:')) {
+      const m = String(item.image).match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+      if (!m) return;
+      mimeType = m[1];
+      base64Data = m[2];
+    } else {
+      const imgRes = await fetch(item.image);
+      if (!imgRes.ok) return;
+      const blob = await imgRes.blob();
+      mimeType = blob.type || 'image/png';
+      base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+    if (!base64Data) return;
+    const promptText = `請分析這張上衣圖片的布料材質與工藝特徵，並嚴格回傳純 JSON（不要 markdown）：{"material":"繁體中文簡短材質名稱，如 純棉、棉質衛衣（印花）、聚酯混紡襯衫布、針織毛線、亞麻 等","careTier":"從以下5個固定值擇一：daily_cotton / printed_graphic / crisp_shirt / knit_sweater / delicate_natural"}。判斷原則：有明顯膠印圖案選 printed_graphic；針織或毛衣選 knit_sweater；襯衫或罩衫選 crisp_shirt；絲麻精細布料選 delicate_natural；其餘一般棉T或素面衛衣選 daily_cotton。`;
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inline_data: { mime_type: mimeType, data: base64Data } }
+          ]
+        }]
+      })
+    });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return;
+    const parsed = JSON.parse(jsonMatch[0]);
+    const target = findItem(item.id);
+    if (!target) return;
+    let changed = false;
+    if (parsed.careTier && WASH_CARE_TIERS[parsed.careTier] && !target.careTier) {
+      target.careTier = parsed.careTier;
+      changed = true;
+    }
+    if (parsed.material && typeof parsed.material === 'string' && !target.material) {
+      target.material = parsed.material.trim();
+      changed = true;
+    }
+    if (changed) {
+      saveState({ skipHistory: true });
+      const detailModal = document.getElementById('modal-item');
+      if (detailModal?.classList.contains('is-active') && detailModal.dataset.itemId === target.id) {
+        openItemDetail(target.id);
+      }
+    }
+  } catch (_) {}
+}
+
 function hydrateState(rawObj) {
   const base = defaultState();
   if (!rawObj) return base;
@@ -1363,6 +1564,15 @@ function hydrateState(rawObj) {
         subtitle: 'UNIQLO UT 聯名特輯',
         desc: '以「We are better together」為主題，KAWS 特別創作全新地球、月亮與太陽角色。'
       };
+    }
+    if (i.category === 'top') {
+      const preset = PRESET_TOP_CARE_MAP[i.id];
+      if (preset) {
+        if (!i.material) i.material = preset.material;
+        if (!i.careTier && !i.materialEditedByUser) i.careTier = preset.careTier;
+      } else if (!i.careTier) {
+        i.careTier = inferTopCareTier(i);
+      }
     }
     return i;
   });
@@ -6402,6 +6612,24 @@ function openItemDetail(itemId) {
     </div>
     <div class="detail-actions${openedFromRackOrLaundry ? ' is-hidden' : ''}" id="detailActionsPrimary"></div>
 
+    ${(() => {
+      if (item.category !== 'top') return '';
+      const care = resolveTopCareGuide(item);
+      if (!care) return '';
+      return `
+        <div class="care-section-title">
+          <span>洗衣須知</span>
+        </div>
+        <div class="wash-guide-card" data-care-tier="${escapeHtml(care.id)}">
+          <div class="wash-guide-icon" aria-hidden="true">${care.icon}</div>
+          <div class="wash-guide-body">
+            <p class="wash-guide-title">${escapeHtml(care.title)}</p>
+            <p class="wash-guide-desc">${escapeHtml(care.desc)}</p>
+          </div>
+        </div>
+      `;
+    })()}
+
     <div class="care-section-title">
       <span>日常護理與保養</span>
       ${lastDeod ? `<span style="font-size:11px;font-weight:600;color:var(--color-ink-faint)">最近除臭：${fmtDate(lastDeod)}</span>` : ''}
@@ -6663,6 +6891,8 @@ function openItemDetail(itemId) {
     const aTempRack = actions.querySelector('#aTempRack');
     if (aTempRack) aTempRack.addEventListener('click', () => { sendToTempRackNow(item.id); closeModal(); });
   }
+  const itemModal = document.getElementById('modal-item');
+  if (itemModal) itemModal.dataset.itemId = item.id;
   openModal('modal-item');
 }
 
@@ -7499,6 +7729,10 @@ function closeModal() {
   const activeBeforePersist = document.querySelector('.modal-sheet.is-active:not(.is-behind)') || document.querySelector('.modal-sheet.is-active');
   if ((activeBeforePersist?.id === 'modal-add' || (activeBeforePersist?.id === 'modal-item' && editingInDetailDrawer)) && formDirty) { openUnsavedPrompt('item'); return; }
   if (activeBeforePersist?.id === 'modal-wishlist' && wishlistDirty) { openUnsavedPrompt('wishlist'); return; }
+  if (activeBeforePersist?.id === 'modal-filter') {
+    if (filterContext === 'browser' && filterTarget) filterTarget.render();
+    else refreshFilteredViews();
+  }
   persistTransientForms();
 
   const activeSheet = document.querySelector('.modal-sheet.is-active:not(.is-behind)') || document.querySelector('.modal-sheet.is-active');
@@ -8045,9 +8279,10 @@ function openLaundryModal() {
         <span style="color:var(--color-sage, #059669);font-weight:600;">今日已洗好</span>
       </div>`;
   } else if (isDue) {
+    const displayDueDate = next < todayStr() ? todayStr() : next;
     nextStatHtml = `
       <div class="detail-stat detail-stat-due" style="background:var(--color-coral-tint, #fef2f2);border:1.5px solid var(--color-coral, #ef4444);box-shadow:0 0 0 1px rgba(239,68,68,0.2);">
-        <b style="color:var(--color-coral, #dc2626);">${fmtDate(next)}</b>
+        <b style="color:var(--color-coral, #dc2626);">${fmtDate(displayDueDate)}</b>
         <span style="color:var(--color-coral, #dc2626);font-weight:700;">今晚該洗了</span>
       </div>`;
   } else {
@@ -11575,13 +11810,29 @@ function wireEvents() {
     if (editingItemId) {
       const item = findItem(editingItemId);
       const thresholdChanged = (item.washThresholdOverride ?? null) !== washThresholdOverride;
+      const prevMat = item.material || '';
+      const prevPhoto = item.image || '';
+      const nextPhoto = pendingPhoto || item.image;
+      const matChanged = prevMat !== material;
+      const photoChanged = Boolean(nextPhoto && nextPhoto !== prevPhoto);
       Object.assign(item, {
         name, category, tags, material, purchaseDate, price, notes, washThresholdOverride,
         color, colorHex, colorFamily,
-        image: pendingPhoto || item.image,
+        image: nextPhoto,
         imageBack: pendingPhotoBack,
         brand, brandIcon, modifiedAt: Date.now()
       });
+      if (category === 'top') {
+        if (matChanged) {
+          item.materialEditedByUser = Boolean(material);
+          item.careTier = inferTopCareTier(item);
+        } else if (!item.careTier || photoChanged) {
+          item.careTier = PRESET_TOP_CARE_MAP[item.id]?.careTier || inferTopCareTier(item);
+        }
+        if (photoChanged && !PRESET_TOP_CARE_MAP[item.id]) {
+          analyzeTopGarmentCareFromImage(item);
+        }
+      }
       if (thresholdChanged && item.status !== 'retired') {
         item.status = computeStatusAfterWear(item);
         item.restingSince = item.status === 'resting' ? (item.restingSince || todayStr()) : null;
@@ -11590,14 +11841,22 @@ function wireEvents() {
       toast('已儲存修改');
     } else {
       const newCreatedId = uid();
-      state.items.push({
+      const newItemObj = {
         id: newCreatedId, name, category, tags, material, purchaseDate, price, notes, washThresholdOverride,
         color, colorHex, colorFamily,
         image: pendingPhoto, imageBack: pendingPhotoBack, brand, brandIcon,
         wearCount: 0, totalWearCount: 0, status: archiveDirect ? 'retired' : 'clean',
         lastWornDate: null, wornToday: false, wearHistory: [], createdAt: Date.now(), modifiedAt: Date.now(),
         deodorizeHistory: [], stainHistory: [],
-      });
+      };
+      if (category === 'top') {
+        if (material) newItemObj.materialEditedByUser = true;
+        newItemObj.careTier = inferTopCareTier(newItemObj);
+      }
+      state.items.push(newItemObj);
+      if (category === 'top' && pendingPhoto && !material) {
+        analyzeTopGarmentCareFromImage(newItemObj);
+      }
       if (!archiveDirect) {
         markNewItemIds([newCreatedId]);
       }
@@ -12171,7 +12430,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v145';
+const CURRENT_APP_VERSION = 'v146';
 
 function checkVersionUpdateNotice() {
   const K = 'wm_seen_version';
