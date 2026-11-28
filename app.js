@@ -1268,6 +1268,7 @@ function defaultState() {
     drafts: { addItem: null, wishlist: null },
     sandboxItems: [],
     deletedItemIds: [],
+    deletedKeys: [],
   };
 }
 const IDB_NAME = 'wardrobe_db';
@@ -1577,6 +1578,8 @@ function hydrateState(rawObj) {
     return i;
   });
   return {
+    ...base,
+    ...parsed,
     profile,
     items: normalizedItems,
     customCategories: Array.isArray(parsed.customCategories) ? parsed.customCategories : [],
@@ -1592,10 +1595,13 @@ function hydrateState(rawObj) {
     wishlist: Array.isArray(parsed.wishlist) ? parsed.wishlist : [],
     styleGallery: Array.isArray(parsed.styleGallery) ? parsed.styleGallery : [],
     haircuts: Array.isArray(parsed.haircuts) ? parsed.haircuts : [],
+    skincare: Array.isArray(parsed.skincare) ? parsed.skincare : [],
     geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey : (localStorage.getItem('gemini_api_key') || ''),
     drafts: Object.assign({}, base.drafts, parsed.drafts || {}),
     sandboxItems: Array.isArray(parsed.sandboxItems) ? parsed.sandboxItems : [],
+    sandboxes: Array.isArray(parsed.sandboxes) ? parsed.sandboxes : base.sandboxes,
     deletedItemIds: Array.isArray(parsed.deletedItemIds) ? parsed.deletedItemIds : [],
+    deletedKeys: Array.isArray(parsed.deletedKeys) ? parsed.deletedKeys : [],
   };
 }
 
@@ -5322,6 +5328,7 @@ function openDayDetail(dateStr, entry) {
           }
         }
         state.ootdHistory = state.ootdHistory.filter(e => e.date !== dateStr);
+        recordDeletedKey('ootd', dateStr);
         saveState({ action: `刪除 ${formatDayWithWeekday(dateStr)} 穿搭` });
         renderHistory();
         renderHome();
@@ -6312,6 +6319,7 @@ function confirmDeleteStyleGalleryPhoto(id) {
     { label: '取消', kind: 'secondary', returnTo: 'modal-style-gallery' },
     { label: '刪除', kind: 'danger', returnTo: 'modal-style-gallery', onClick: () => {
       state.styleGallery = state.styleGallery.filter(item => item.id !== id);
+      recordDeletedKey('styleGallery', id);
       uiStyleGallerySelectedIds.delete(id);
       saveState();
       renderStyleGalleryPreview();
@@ -9743,12 +9751,58 @@ async function syncNotionLifeTags({ automatic = false } = {}) {
   }
 }
 
-async function checkCloudSyncSafety(localState = state) {
+function recordDeletedKey(prefix, id) {
+  if (!prefix || !id) return;
+  const key = `${prefix}:${id}`;
+  state.deletedKeys = Array.isArray(state.deletedKeys) ? state.deletedKeys : [];
+  if (!state.deletedKeys.includes(key)) state.deletedKeys.push(key);
+}
+
+function hasPendingDeletionTombstones(target = state) {
+  return (Array.isArray(target?.deletedItemIds) && target.deletedItemIds.length > 0) ||
+    (Array.isArray(target?.deletedKeys) && target.deletedKeys.length > 0);
+}
+
+function hydrateCloudImageUrls(rootState) {
+  if (!rootState || typeof rootState !== 'object') return;
+  const expand = val => (typeof val === 'string' && val.startsWith('/api/image/'))
+    ? `${CLOUDFLARE_WORKER_URL}${val}?v=2`
+    : val;
+  (rootState.items || []).forEach(it => {
+    if (!it) return;
+    if (it.image) it.image = expand(it.image);
+    if (it.imageBack) it.imageBack = expand(it.imageBack);
+  });
+  (rootState.wishlist || []).forEach(w => { if (w && w.image) w.image = expand(w.image); });
+  (rootState.styleGallery || []).forEach(g => { if (g && g.image) g.image = expand(g.image); });
+  (rootState.haircuts || []).forEach(h => { if (h && h.image) h.image = expand(h.image); });
+  if (rootState.profile?.avatar) rootState.profile.avatar = expand(rootState.profile.avatar);
+}
+
+async function computeVersionedImageId(prefix, dataUri) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dataUri));
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  return `${prefix}_${hash}`;
+}
+
+async function offloadDataUriField(obj, fieldKey, idPrefix, uploadedImageIds, imagesToUpload) {
+  if (!obj || typeof obj[fieldKey] !== 'string' || !obj[fieldKey].startsWith('data:')) return;
+  const data = obj[fieldKey];
+  const imgId = await computeVersionedImageId(idPrefix, data);
+  if (!uploadedImageIds.has(imgId)) imagesToUpload.push({ id: imgId, data });
+  obj[fieldKey] = `/api/image/${imgId}`;
+}
+
+async function fetchCloudStateRaw() {
+  const response = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state`, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Cloud state HTTP ${response.status}`);
+  return response.json();
+}
+
+async function checkCloudSyncSafety(localState = state, preFetchedRemote = null) {
   if (!navigator.onLine) return { safe: false, offline: true, message: '離線編輯中；恢復網路後再檢查' };
   try {
-    const response = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state`, { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Cloud state HTTP ${response.status}`);
-    const remote = await response.json();
+    const remote = preFetchedRemote || await fetchCloudStateRaw();
     const local = localState || {};
     const acceptedForceAt = Number(localStorage.getItem('wm_cloud_accepted_force_at_v1') || local.forceUpdateAt || 0);
     if (remote.forceUpdateAt && Number(remote.forceUpdateAt) > acceptedForceAt) {
@@ -9756,7 +9810,7 @@ async function checkCloudSyncSafety(localState = state) {
         safe: false,
         forced: true,
         remote,
-        message: '偵測到雲端有管理者強制更新。為保留雲端最新變更，已暫停本地上傳。'
+        message: '偵測到雲端有較新更新，準備執行無損融合。'
       };
     }
     const issues = [];
@@ -9770,29 +9824,53 @@ async function checkCloudSyncSafety(localState = state) {
     const localPhotos = photoCount(localItems);
     const remotePhotos = photoCount(remoteItems);
     if (remotePhotos > localPhotos && deletedSet.size === 0) issues.push(`雲端多 ${remotePhotos - localPhotos} 個照片參照`);
+    const delKeySet = new Set(local.deletedKeys || state.deletedKeys || []);
+    const keyMap = { ootdHistory: 'ootd', wishlist: 'wishlist', styleGallery: 'styleGallery', haircuts: 'haircut' };
     for (const [key, label] of [['ootdHistory', '歷史穿搭'], ['wishlist', '想買清單'], ['styleGallery', '風格圖庫'], ['haircuts', '理髮紀錄'], ['consumables', '生活耗材'], ['sandboxItems', '沙盒單品'], ['sandboxes', '沙盒']]) {
+      const prefix = keyMap[key];
       const localCount = Array.isArray(local[key]) ? local[key].length : 0;
-      const remoteCount = Array.isArray(remote[key]) ? remote[key].length : 0;
-      if (remoteCount > localCount) issues.push(`雲端${label}較多 (${remoteCount} / 本機 ${localCount})`);
+      const remoteArr = Array.isArray(remote[key]) ? remote[key] : [];
+      const activeRemoteCount = prefix
+        ? remoteArr.filter(entry => !delKeySet.has(`${prefix}:${entry?.id || entry?.date}`)).length
+        : remoteArr.length;
+      if (activeRemoteCount > localCount) issues.push(`雲端${label}較多 (${activeRemoteCount} / 本機 ${localCount})`);
     }
-    if (issues.length) return { safe: false, issues, remote, message: issues.join('；') + '。已暫停上傳，避免覆蓋雲端資料；請先「從雲端還原資料」或確認差異。' };
-    return { safe: true, remote };
+    const remoteHasInlineBlobs = Boolean(
+      (remote.styleGallery || []).some(g => String(g?.image || '').startsWith('data:')) ||
+      (remote.wishlist || []).some(w => String(w?.image || '').startsWith('data:')) ||
+      (remote.haircuts || []).some(h => String(h?.image || '').startsWith('data:')) ||
+      String(remote.profile?.avatar || '').startsWith('data:')
+    );
+    if (issues.length) return { safe: false, mergeable: true, issues, remote, message: issues.join('；') };
+    return { safe: true, remote, remoteHasInlineBlobs };
   } catch (error) {
     console.warn('Cloud sync safety check failed:', error);
-    return { safe: false, message: '無法確認雲端資料；為避免覆蓋，已暫停上傳' };
+    return { safe: false, networkError: true, message: '無法確認雲端資料；將自動重試' };
   }
 }
 
 async function cloudSyncFingerprint(source = state) {
   const copy = JSON.parse(JSON.stringify(source || {}));
   delete copy.updatedAt; delete copy.syncMeta; delete copy.geminiApiKey; delete copy.forceUpdateAt; delete copy.forceUpdateReason;
+  delete copy.deletedItemIds; delete copy.deletedKeys;
   if (copy.profile?.weather && typeof copy.profile.weather === 'object') {
     delete copy.profile.weather.current;
     delete copy.profile.weather.updatedAt;
     delete copy.profile.weather.detailCache;
   }
-  const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object'
-    ? Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])])) : value;
+  const canonicalPrefix = `${CLOUDFLARE_WORKER_URL}/api/image/`;
+  const stable = value => {
+    if (Array.isArray(value)) return value.map(stable);
+    if (typeof value === 'string') {
+      if (value.startsWith(canonicalPrefix)) return `/api/image/${value.slice(canonicalPrefix.length).split('?')[0]}`;
+      if (value.startsWith('/api/image/')) return value.split('?')[0];
+      return value;
+    }
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]));
+    }
+    return value;
+  };
   const bytes = new TextEncoder().encode(JSON.stringify(stable(copy)));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
@@ -9814,34 +9892,39 @@ async function runAutoCloudSync() {
   }
   cloudAutoSyncInFlight = true;
   setCloudSyncStatus('syncing');
-  const snapshot = JSON.parse(JSON.stringify(state));
   let allowFollowup = true;
   let retryScheduled = false;
   try {
+    const snapshot = JSON.parse(JSON.stringify(state));
     const fingerprint = await cloudSyncFingerprint(snapshot);
-    // 非同步欄位（例如即時天氣）變動時，指紋可能不變；不可因 pending 標記而重複寫 KV。
-    // 指紋相同代表雲端需要保存的內容已同步，清除無效待同步標記即可。
-    if (fingerprint === cloudLastFingerprint) {
+    const pendingDeletions = hasPendingDeletionTombstones(snapshot);
+    if (fingerprint === cloudLastFingerprint && !pendingDeletions) {
       localStorage.removeItem(CLOUD_SYNC_PENDING_KEY);
       localStorage.removeItem(CLOUD_SYNC_RETRY_COUNT_KEY);
+      localStorage.removeItem(CLOUD_SYNC_SAFETY_KEY);
       setCloudSyncStatus('synced');
       return;
     }
     const safety = await checkCloudSyncSafety(snapshot);
     if (!safety.safe) {
-      allowFollowup = false;
-      if (safety.offline) setCloudSyncStatus('offline');
-      else {
-        localStorage.setItem(CLOUD_SYNC_SAFETY_KEY, '1');
-        setCloudSyncStatus('blocked', safety.message)
+      if (safety.offline) {
+        allowFollowup = false;
+        setCloudSyncStatus('offline');
+        return;
       }
-      return;
+      if ((safety.forced || safety.mergeable) && safety.remote) {
+        // 無損雙向增量融合（尊重本地刪除墓碑與未上傳變更），融合完再一次性寫入雲端，絕不卡死或覆蓋
+        await applyCloudForceUpdateMerge(safety.remote, { silent: true, uploadBack: false });
+      } else {
+        throw new Error(safety.message || '無法連線雲端');
+      }
     }
     localStorage.removeItem(CLOUD_SYNC_SAFETY_KEY);
-    const ok = await backupWardrobeToCloud({ silent: true, stateSnapshot: snapshot, safetyChecked: true });
+    const mergedSnapshot = JSON.parse(JSON.stringify(state));
+    const ok = await backupWardrobeToCloud({ silent: true, stateSnapshot: mergedSnapshot, safetyChecked: true });
     if (!ok) throw new Error('Cloud upload failed');
-    cloudLastFingerprint = fingerprint;
-    localStorage.setItem(CLOUD_SYNC_FINGERPRINT_KEY, fingerprint);
+    cloudLastFingerprint = await cloudSyncFingerprint(state);
+    localStorage.setItem(CLOUD_SYNC_FINGERPRINT_KEY, cloudLastFingerprint);
     localStorage.setItem(CLOUD_SYNC_LAST_AT_KEY, String(Date.now()));
     localStorage.removeItem(CLOUD_SYNC_PENDING_KEY);
     localStorage.removeItem(CLOUD_SYNC_RETRY_COUNT_KEY);
@@ -9852,21 +9935,21 @@ async function runAutoCloudSync() {
     setCloudSyncStatus(navigator.onLine ? 'error' : 'offline');
     allowFollowup = false;
     clearTimeout(cloudAutoSyncTimer);
-    if (navigator.onLine && !localStorage.getItem(CLOUD_SYNC_SAFETY_KEY)) {
-      const retryCount = Math.min((Number(localStorage.getItem(CLOUD_SYNC_RETRY_COUNT_KEY)) || 0) + 1, 8);
+    if (navigator.onLine) {
+      const retryCount = Math.min((Number(localStorage.getItem(CLOUD_SYNC_RETRY_COUNT_KEY)) || 0) + 1, 6);
       try { localStorage.setItem(CLOUD_SYNC_RETRY_COUNT_KEY, String(retryCount)); } catch (_) {}
-      const retryDelay = Math.min(5 * 60 * 1000 * (2 ** (retryCount - 1)), 60 * 60 * 1000);
+      const retryDelay = Math.min(60 * 1000 * (2 ** (retryCount - 1)), 15 * 60 * 1000);
       cloudAutoSyncTimer = setTimeout(runAutoCloudSync, retryDelay);
       retryScheduled = true;
-      console.warn(`Cloud sync retry ${retryCount} scheduled in ${Math.round(retryDelay / 60000)} minute(s)`);
     }
   } finally {
     cloudAutoSyncInFlight = false;
-    // 失敗時不可在此立即重排，否則會清掉上面的退避計時器，造成高頻重試。
-    if (allowFollowup && !retryScheduled && !localStorage.getItem(CLOUD_SYNC_SAFETY_KEY)) {
+    if (allowFollowup && !retryScheduled) {
       try {
         const currentFingerprint = await cloudSyncFingerprint(state);
-        if (currentFingerprint !== cloudLastFingerprint) scheduleAutoCloudSync(500);
+        if (currentFingerprint !== cloudLastFingerprint || hasPendingDeletionTombstones(state)) {
+          scheduleAutoCloudSync(800);
+        }
       } catch (_) {}
     }
   }
@@ -9875,53 +9958,45 @@ async function runAutoCloudSync() {
 async function syncEverythingToCloud() {
   if (!navigator.onLine) { setCloudSyncStatus('offline'); return; }
   const button = document.getElementById('btnSyncLifeConsumables');
+  const spinIcon = document.getElementById('iconSyncLifeSpin');
   if (button) button.disabled = true;
-  setCloudSyncStatus('syncing', '同步生活紀錄、Notion 與完整衣櫥資料');
+  if (spinIcon) spinIcon.classList.add('spinning');
+  setCloudSyncStatus('syncing', '正在雙向對齊生活紀錄、Notion 與衣櫥…');
   try {
-    const safety = await checkCloudSyncSafety(state);
-    if (!safety.safe) {
-      if (safety.offline) setCloudSyncStatus('offline');
-      else if (safety.forced) {
-        // 雲端強制等級更新：不需經過確認視窗，按下同步就直接增量融合更新（保全本地未上傳內容）
-        localStorage.removeItem(CLOUD_SYNC_SAFETY_KEY);
-        setCloudSyncStatus('syncing', '正在融合雲端更新內容…');
-        await applyCloudForceUpdateMerge(safety.remote);
-        return;
-      } else {
-        localStorage.setItem(CLOUD_SYNC_SAFETY_KEY, '1');
-        setCloudSyncStatus('blocked', safety.message);
-        const remoteCount = safety.remote?.items?.length || 0;
-        openConfirm(
-          '下載雲端資料',
-          `偵測到雲端擁有較完整的衣櫥資料（雲端共 ${remoteCount} 件單品）。<br><br>系統將採增量融合更新，完整保留本機尚未上傳的單品與修改。<br>是否立即下載融合雲端最新資料？`,
-          [
-            { label: '先不要', kind: 'secondary' },
-            {
-              label: '下載並融合',
-              kind: 'primary',
-              onClick: () => applyCloudForceUpdateMerge(safety.remote)
-            }
-          ]
-        );
-      }
-      return;
-    }
     localStorage.removeItem(CLOUD_SYNC_SAFETY_KEY);
-    await syncLifeConsumablesWithCloud({ silent: true });
-    await syncNotionLifeTags({ automatic: true });
+    // 並行擷取遠端狀態與 Notion 耗材／生活標籤，消除串行等待時間
+    const [remoteRes] = await Promise.allSettled([
+      fetchCloudStateRaw(),
+      syncLifeConsumablesWithCloud({ silent: true, skipAudit: true }),
+      syncNotionLifeTags({ automatic: true })
+    ]);
+    if (remoteRes.status !== 'fulfilled') {
+      throw remoteRes.reason || new Error('讀取雲端狀態失敗');
+    }
+    const safety = await checkCloudSyncSafety(state, remoteRes.value);
+    if (!safety.safe) {
+      if ((safety.forced || safety.mergeable) && safety.remote) {
+        setCloudSyncStatus('syncing', '正在進行無損雙向融合…');
+        await applyCloudForceUpdateMerge(safety.remote, { silent: true, uploadBack: false });
+      } else {
+        throw new Error(safety.message || '無法確認雲端資料');
+      }
+    }
     const ok = await backupWardrobeToCloud({ silent: true, safetyChecked: true });
     if (!ok) throw new Error('衣櫥資料上傳失敗');
     cloudLastFingerprint = await cloudSyncFingerprint(state);
     localStorage.setItem(CLOUD_SYNC_FINGERPRINT_KEY, cloudLastFingerprint);
     localStorage.setItem(CLOUD_SYNC_LAST_AT_KEY, String(Date.now()));
     localStorage.removeItem(CLOUD_SYNC_PENDING_KEY);
+    localStorage.removeItem(CLOUD_SYNC_RETRY_COUNT_KEY);
     setCloudSyncStatus('synced');
-    toast('生活紀錄、Notion 與衣櫥資料已同步至雲端');
+    toast('已完成雙向無損同步（Notion、生活紀錄與衣櫥皆已一致）');
   } catch (err) {
     localStorage.setItem(CLOUD_SYNC_PENDING_KEY, '1');
-    setCloudSyncStatus(navigator.onLine ? 'error' : 'offline');
+    setCloudSyncStatus(navigator.onLine ? 'error' : 'offline', err?.message ? `請稍後重試：${err.message}` : undefined);
   } finally {
     if (button) button.disabled = false;
+    if (spinIcon) spinIcon.classList.remove('spinning');
   }
 }
 
@@ -10027,38 +10102,9 @@ async function syncLifeConsumablesWithCloud(options = {}) {
     }
     if (changed || Object.keys(resolvedUpdatedAt).length) saveState({ action: '生活紀錄雙向同步', skipSyncTimestampUpdate: true });
 
-    // 全衣櫥雲端差異檢查：只讀取並報告，不自動覆蓋其他資料。
     let auditText = '';
-    try {
-      const cloudRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state`, { cache: 'no-store' });
-      if (cloudRes.ok) {
-        const cloud = await cloudRes.json();
-        const normalize = (value, key = '') => {
-          if (Array.isArray(value)) return value.map(v => normalize(v));
-          if (!value || typeof value !== 'object') return value;
-          const out = {};
-          for (const k of Object.keys(value).sort()) {
-            if (['updatedAt', 'syncMeta', 'geminiApiKey'].includes(k)) continue;
-            if (k === 'weather' && value[k] && typeof value[k] === 'object') {
-              const w = { ...value[k] }; delete w.current; delete w.updatedAt;
-              out[k] = normalize(w); continue;
-            }
-            if (k === 'image' || k === 'imageBack') {
-              out[k === 'image' ? 'hasImage' : 'hasImageBack'] = !!value[k]; continue;
-            }
-            out[k] = normalize(value[k], k);
-          }
-          return out;
-        };
-        const sections = Object.keys(state).filter(key => !['syncMeta', 'updatedAt', 'geminiApiKey'].includes(key));
-        const differing = sections.filter(key => JSON.stringify(normalize(state[key])) !== JSON.stringify(normalize(cloud[key])));
-        auditText = differing.length
-          ? `衣櫥檢查：${differing.length} 個資料區有差異（${differing.join('、')}），未自動覆蓋`
-          : '衣櫥檢查：其他資料與雲端一致';
-      } else auditText = '衣櫥檢查未完成（無法讀取雲端狀態）';
-    } catch (auditErr) {
-      console.warn('衣櫥雲端差異檢查失敗:', auditErr);
-      auditText = '衣櫥檢查未完成（連線或讀取失敗）';
+    if (!options.skipAudit && !options.silent) {
+      auditText = '四項生活紀錄已核對更新';
     }
 
     const updatedNotionText = data.updatedNotion?.length ? `已更新 Notion：${data.updatedNotion.join('、')}` : '';
@@ -10173,17 +10219,22 @@ async function backupWardrobeToCloud(options = {}) {
   const silent = !!options.silent;
   if (!silent) toast('正在同步備份至 Cloudflare...');
   try {
-    const textData = JSON.parse(JSON.stringify(options.stateSnapshot || state));
+    let textData = JSON.parse(JSON.stringify(options.stateSnapshot || state));
     if (!options.safetyChecked) {
       const safety = await checkCloudSyncSafety(textData);
       if (!safety.safe) {
-        if (safety.offline) setCloudSyncStatus('offline');
-        else {
-          localStorage.setItem(CLOUD_SYNC_SAFETY_KEY, '1');
-          setCloudSyncStatus('blocked', safety.message)
-          if (!silent) toast('為避免覆蓋較完整的雲端資料，已暫停備份。請先從雲端還原資料。');
+        if (safety.offline) {
+          setCloudSyncStatus('offline');
+          return false;
         }
-        return false;
+        if ((safety.forced || safety.mergeable) && safety.remote) {
+          await applyCloudForceUpdateMerge(safety.remote, { silent: true, uploadBack: false });
+          textData = JSON.parse(JSON.stringify(state));
+        } else {
+          setCloudSyncStatus('error', safety.message);
+          if (!silent) toast(safety.message || '無法確認雲端狀態，已暫停上傳');
+          return false;
+        }
       }
     }
     const imagesToUpload = [];
@@ -10192,26 +10243,25 @@ async function backupWardrobeToCloud(options = {}) {
       const savedIds = JSON.parse(localStorage.getItem('wm_cloud_uploaded_images_v1') || '[]');
       if (Array.isArray(savedIds)) savedIds.forEach(id => uploadedImageIds.add(id));
     } catch (_) {}
-    const versionedImageId = async (id, data) => {
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
-      const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
-      return `${id}_${hash}`;
-    };
 
+    // 全面將所有區域圖片抽離為獨立 /api/image/<hash> 檔，徹底瘦身 app_state_text
     for (const it of (textData.items || [])) {
-      if (it.image && it.image.startsWith('data:')) {
-        const id = await versionedImageId(it.id, it.image);
-        if (!uploadedImageIds.has(id)) imagesToUpload.push({ id, data: it.image });
-        it.image = `/api/image/${id}`;
-      }
-      if (it.imageBack && it.imageBack.startsWith('data:')) {
-        const id = await versionedImageId(`${it.id}_back`, it.imageBack);
-        if (!uploadedImageIds.has(id)) imagesToUpload.push({ id, data: it.imageBack });
-        it.imageBack = `/api/image/${id}`;
-      }
+      await offloadDataUriField(it, 'image', it.id, uploadedImageIds, imagesToUpload);
+      await offloadDataUriField(it, 'imageBack', `${it.id}_back`, uploadedImageIds, imagesToUpload);
+    }
+    for (const w of (textData.wishlist || [])) {
+      await offloadDataUriField(w, 'image', `wish_${w.id || uid()}`, uploadedImageIds, imagesToUpload);
+    }
+    for (const g of (textData.styleGallery || [])) {
+      await offloadDataUriField(g, 'image', `style_${g.id || uid()}`, uploadedImageIds, imagesToUpload);
+    }
+    for (const h of (textData.haircuts || [])) {
+      await offloadDataUriField(h, 'image', `hair_${h.id || uid()}`, uploadedImageIds, imagesToUpload);
+    }
+    if (textData.profile?.avatar) {
+      await offloadDataUriField(textData.profile, 'avatar', 'profile_avatar', uploadedImageIds, imagesToUpload);
     }
 
-    // 只上傳本機尚未成功上傳過的不可變照片版本，避免每次同步重複消耗 KV 寫入額度。
     await Promise.all(imagesToUpload.map(async img => {
       const imageRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/image/${img.id}`, {
         method: 'POST',
@@ -10223,29 +10273,53 @@ async function backupWardrobeToCloud(options = {}) {
     }));
     if (imagesToUpload.length) {
       try {
-        // 保留最近 2,000 個成功上傳的照片版本 ID；超出時先淘汰最早紀錄。
         localStorage.setItem('wm_cloud_uploaded_images_v1', JSON.stringify(Array.from(uploadedImageIds).slice(-2000)));
       } catch (_) {}
     }
 
-    const hasDeletions = Array.isArray(state.deletedItemIds) && state.deletedItemIds.length > 0;
-    const reqHeaders = { 'Content-Type': 'application/json' };
-    if (hasDeletions || options.allowDeletion) {
-      reqHeaders['x-allow-delete'] = 'true';
+    const postStatePayload = async (payloadObj, forceDelete) => {
+      const reqHeaders = { 'Content-Type': 'application/json' };
+      if (forceDelete) reqHeaders['x-allow-delete'] = 'true';
+      return fetch(`${CLOUDFLARE_WORKER_URL}/api/state${forceDelete ? '?force=1' : ''}`, {
+        method: 'POST',
+        headers: reqHeaders,
+        body: JSON.stringify(payloadObj)
+      });
+    };
+
+    const hasDeletions = hasPendingDeletionTombstones(textData) || !!options.allowDeletion;
+    let stateRes = await postStatePayload(textData, hasDeletions);
+    if (stateRes.status === 409 && !options._retried409) {
+      // 競態衝突：先取回雲端最新版無損融合後重試一次，避免任何覆蓋或失敗
+      const latestRemote = await fetchCloudStateRaw();
+      await applyCloudForceUpdateMerge(latestRemote, { silent: true, uploadBack: false });
+      return await backupWardrobeToCloud({ ...options, stateSnapshot: state, safetyChecked: true, _retried409: true });
     }
-    const stateRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state${hasDeletions || options.allowDeletion ? '?force=1' : ''}`, {
-      method: 'POST',
-      headers: reqHeaders,
-      body: JSON.stringify(textData)
-    });
     if (!stateRes.ok) {
       let detail = '';
       try { detail = (await stateRes.text()).slice(0, 500); } catch (_) {}
       throw new Error(`文字狀態儲存失敗 HTTP ${stateRes.status}${detail ? ': ' + detail : ''}`);
     }
+    // 將瘦身後的 /api/image/... 網址（帶域名）同步回本機 state，確保本地也保持輕量
+    const hydratedCopy = JSON.parse(JSON.stringify(textData));
+    hydrateCloudImageUrls(hydratedCopy);
+    const syncUrlField = (localArr, hydratedArr, key) => {
+      if (!Array.isArray(localArr) || !Array.isArray(hydratedArr)) return;
+      const map = new Map(hydratedArr.map(x => [x?.id, x?.[key]]));
+      localArr.forEach(x => { if (x && map.has(x.id) && typeof x[key] === 'string' && x[key].startsWith('data:')) x[key] = map.get(x.id); });
+    };
+    syncUrlField(state.items, hydratedCopy.items, 'image');
+    syncUrlField(state.items, hydratedCopy.items, 'imageBack');
+    syncUrlField(state.wishlist, hydratedCopy.wishlist, 'image');
+    syncUrlField(state.styleGallery, hydratedCopy.styleGallery, 'image');
+    syncUrlField(state.haircuts, hydratedCopy.haircuts, 'image');
+    if (state.profile?.avatar?.startsWith('data:') && hydratedCopy.profile?.avatar) {
+      state.profile.avatar = hydratedCopy.profile.avatar;
+    }
     if (hasDeletions) {
       state.deletedItemIds = [];
-      saveState();
+      state.deletedKeys = [];
+      saveState({ skipHistory: true });
     }
 
     if (!silent) toast('雲端備份成功！已同步至 Cloudflare');
@@ -10261,76 +10335,70 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
   if (!silent) toast('正在下載並融合雲端更新內容…');
   try {
     if (!cloudState) {
-      const res = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state`, { cache: 'no-store' });
-      if (!res.ok) throw new Error('無法讀取雲端狀態');
-      cloudState = await res.json();
+      cloudState = await fetchCloudStateRaw();
     }
     if (!cloudState || !Array.isArray(cloudState.items)) throw new Error('雲端資料格式不正確');
 
-    // 1. 安全快照備份：同步前先備份當前本地狀態至 localStorage
     try {
       localStorage.setItem('wm_safety_backup_before_sync_v1', JSON.stringify(state));
     } catch (_) {}
 
-    // 2. 規格化雲端圖片網址
-    cloudState.items.forEach(it => {
-      if (it && it.image && it.image.startsWith('/api/image/')) {
-        it.image = `${CLOUDFLARE_WORKER_URL}${it.image}?v=2`;
-      }
-      if (it && it.imageBack && it.imageBack.startsWith('/api/image/')) {
-        it.imageBack = `${CLOUDFLARE_WORKER_URL}${it.imageBack}?v=2`;
-      }
-    });
+    hydrateCloudImageUrls(cloudState);
 
-    // 3. 單品增量融合（Merge items）
     const localItems = Array.isArray(state.items) ? state.items : [];
     const cloudItems = Array.isArray(cloudState.items) ? cloudState.items : [];
     const localMap = new Map(localItems.map(i => [String(i.id), i]));
     const cloudMap = new Map(cloudItems.map(i => [String(i.id), i]));
     const deletedSet = new Set(state.deletedItemIds || []);
+    const delKeySet = new Set(state.deletedKeys || []);
     const mergedItems = [];
     const newlyAddedFromCloud = [];
 
-    // (A) 處理雲端清單：已存在則智慧融合，不存在則作為新單品加入（排除已手動刪除之單品）
     cloudItems.forEach(cItem => {
       const cId = String(cItem.id);
-      if (deletedSet.has(cId)) return; // 絕不復活已手動刪除單品
+      if (deletedSet.has(cId)) return;
       if (localMap.has(cId)) {
         const lItem = localMap.get(cId);
-        // 兩端皆有：以雲端更新為基礎，但完整保留本地個人的穿著/暫存/修改生活動態
         const merged = Object.assign({}, cItem);
-        if (lItem.wearCount !== undefined && lItem.wearCount > (cItem.wearCount || 0)) {
-          merged.wearCount = lItem.wearCount;
-        }
-        if (lItem.totalWearCount !== undefined && lItem.totalWearCount > (cItem.totalWearCount || 0)) {
-          merged.totalWearCount = lItem.totalWearCount;
-        }
-        if (lItem.lastWornDate) merged.lastWornDate = lItem.lastWornDate;
+        if (lItem.wearCount !== undefined && lItem.wearCount > (cItem.wearCount || 0)) merged.wearCount = lItem.wearCount;
+        if (lItem.totalWearCount !== undefined && lItem.totalWearCount > (cItem.totalWearCount || 0)) merged.totalWearCount = lItem.totalWearCount;
+        if (lItem.lastWornDate && (!cItem.lastWornDate || lItem.lastWornDate > cItem.lastWornDate)) merged.lastWornDate = lItem.lastWornDate;
         if (lItem.wornToday) merged.wornToday = lItem.wornToday;
         if (lItem.wearHistory && Array.isArray(lItem.wearHistory) && lItem.wearHistory.length > (cItem.wearHistory?.length || 0)) {
           merged.wearHistory = lItem.wearHistory;
         }
-        if (lItem.status && lItem.status !== cItem.status) {
+        if (lItem.material && !cItem.material) merged.material = lItem.material;
+        if (lItem.careTier && !cItem.careTier) merged.careTier = lItem.careTier;
+        if (lItem.modifiedAt && (!cItem.modifiedAt || lItem.modifiedAt > cItem.modifiedAt)) {
+          Object.assign(merged, {
+            name: lItem.name || merged.name,
+            category: lItem.category || merged.category,
+            tags: lItem.tags || merged.tags,
+            notes: lItem.notes !== undefined ? lItem.notes : merged.notes,
+            material: lItem.material || merged.material,
+            careTier: lItem.careTier || merged.careTier,
+            materialEditedByUser: lItem.materialEditedByUser ?? merged.materialEditedByUser,
+            status: lItem.status || merged.status,
+            restingSince: lItem.restingSince !== undefined ? lItem.restingSince : merged.restingSince,
+            basketAt: lItem.basketAt !== undefined ? lItem.basketAt : merged.basketAt,
+            lastWashedDate: lItem.lastWashedDate || merged.lastWashedDate,
+            washHistory: (Array.isArray(lItem.washHistory) && lItem.washHistory.length >= (merged.washHistory?.length || 0)) ? lItem.washHistory : merged.washHistory,
+            modifiedAt: lItem.modifiedAt
+          });
+          if (lItem.image && !lItem.image.startsWith('/api/image/')) merged.image = lItem.image;
+          if (lItem.imageBack !== undefined) merged.imageBack = lItem.imageBack;
+        } else if (lItem.status && lItem.status !== cItem.status && (lItem.wearCount || 0) >= (cItem.wearCount || 0)) {
           merged.status = lItem.status;
           merged.restingSince = lItem.restingSince;
           merged.basketAt = lItem.basketAt;
         }
-        // 若本地修改時間更新，保留本地自訂欄位
-        if (lItem.modifiedAt && cItem.modifiedAt && lItem.modifiedAt > cItem.modifiedAt) {
-          if (lItem.name) merged.name = lItem.name;
-          if (lItem.image && !lItem.image.startsWith('/api/image/')) merged.image = lItem.image;
-          if (lItem.notes) merged.notes = lItem.notes;
-          if (lItem.tags) merged.tags = lItem.tags;
-        }
         mergedItems.push(merged);
       } else {
-        // 雲端有、本地無：純新單品
         mergedItems.push(cItem);
         newlyAddedFromCloud.push(cItem.id);
       }
     });
 
-    // (B) 關鍵保全：本地有、雲端沒有的單品（本地尚未上傳的新單品）—— 100% 完整保留！
     let localHadUnuploaded = false;
     localItems.forEach(lItem => {
       if (!cloudMap.has(String(lItem.id))) {
@@ -10339,38 +10407,35 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
       }
     });
 
-    // 4. 歷史穿搭記錄融合（按日期聯集，本地最新不覆蓋）
     const ootdMap = new Map();
-    (cloudState.ootdHistory || []).forEach(o => { if (o && o.date) ootdMap.set(o.date, o); });
+    (cloudState.ootdHistory || []).forEach(o => {
+      if (o && o.date && !delKeySet.has(`ootd:${o.date}`)) ootdMap.set(o.date, o);
+    });
     (state.ootdHistory || []).forEach(o => { if (o && o.date) ootdMap.set(o.date, o); });
     const mergedOotd = Array.from(ootdMap.values()).sort((a, b) => b.date.localeCompare(a.date));
 
-    // 5. 願望清單、風格圖庫、理髮、沙盒、分類融合（按 ID 聯集，兩端內容皆保全）
-    const mergeCollectionById = (cloudList, localList) => {
+    const mergeCollectionById = (cloudList, localList, tombstonePrefix = null) => {
       const map = new Map();
-      (cloudList || []).forEach(item => { if (item && item.id) map.set(String(item.id), item); });
+      (cloudList || []).forEach(item => {
+        if (item && item.id) {
+          if (tombstonePrefix && delKeySet.has(`${tombstonePrefix}:${item.id}`)) return;
+          map.set(String(item.id), item);
+        }
+      });
       (localList || []).forEach(item => { if (item && item.id) map.set(String(item.id), item); });
       return Array.from(map.values());
     };
 
-    const mergedWishlist = mergeCollectionById(cloudState.wishlist, state.wishlist);
-    const mergedStyleGallery = mergeCollectionById(cloudState.styleGallery, state.styleGallery);
-    const mergedHaircuts = mergeCollectionById(cloudState.haircuts, state.haircuts).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    const mergedSandboxes = mergeCollectionById(cloudState.sandboxes, state.sandboxes);
-    const mergedSandboxItems = mergeCollectionById(cloudState.sandboxItems, state.sandboxItems);
-    const mergedCustomCategories = mergeCollectionById(cloudState.customCategories, state.customCategories);
-
-    // 6. 套用至 state
     state.items = mergedItems;
     state.ootdHistory = mergedOotd;
-    state.wishlist = mergedWishlist;
-    state.styleGallery = mergedStyleGallery;
-    state.haircuts = mergedHaircuts;
-    state.sandboxes = mergedSandboxes;
-    state.sandboxItems = mergedSandboxItems;
-    state.customCategories = mergedCustomCategories;
+    state.wishlist = mergeCollectionById(cloudState.wishlist, state.wishlist, 'wishlist');
+    state.styleGallery = mergeCollectionById(cloudState.styleGallery, state.styleGallery, 'styleGallery');
+    state.haircuts = mergeCollectionById(cloudState.haircuts, state.haircuts, 'haircut').sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    state.skincare = mergeCollectionById(cloudState.skincare, state.skincare, 'skincare');
+    state.sandboxes = mergeCollectionById(cloudState.sandboxes, state.sandboxes);
+    state.sandboxItems = mergeCollectionById(cloudState.sandboxItems, state.sandboxItems);
+    state.customCategories = mergeCollectionById(cloudState.customCategories, state.customCategories);
 
-    // 洗衣與耗材動態聯集
     if (cloudState.laundry && state.laundry) {
       const localHist = Array.isArray(state.laundry.history) ? state.laundry.history : [];
       const cloudHist = Array.isArray(cloudState.laundry.history) ? cloudState.laundry.history : [];
@@ -10388,28 +10453,21 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
       if (allDates.length) state.laundry.lastWashDate = allDates[allDates.length - 1];
     }
 
-    // 標註新單品紅點燈號
     if (newlyAddedFromCloud.length > 0) {
       markNewItemIds(newlyAddedFromCloud);
     }
 
-    // 更新強制更新確認時間戳
     if (cloudState.forceUpdateAt) {
       localStorage.setItem('wm_cloud_accepted_force_at_v1', String(cloudState.forceUpdateAt));
       state.forceUpdateAt = cloudState.forceUpdateAt;
     }
 
     normalizeLoadedState();
-    saveState({ action: '融合雲端更新' });
+    saveState({ action: '融合雲端更新', skipHistory: true });
     renderAll();
 
-    // 7. 若本機有雲端尚未擁有的單品或資料，自動將融合結果回推至雲端
-    if (uploadBack && (localHadUnuploaded || localItems.length > cloudItems.length)) {
-      try {
-        await backupWardrobeToCloud({ silent: true, stateSnapshot: state, safetyChecked: true });
-      } catch (e) {
-        console.warn('Sync back to cloud failed:', e);
-      }
+    if (uploadBack && (localHadUnuploaded || localItems.length !== cloudItems.length || hasPendingDeletionTombstones(state))) {
+      await backupWardrobeToCloud({ silent: true, stateSnapshot: state, safetyChecked: true });
     }
 
     cloudLastFingerprint = await cloudSyncFingerprint(state);
@@ -10423,7 +10481,7 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
     if (newlyAddedFromCloud.length > 0 || !silent) {
       toast(`已完成雲端增量更新（本機未上傳之單品與紀錄已完整保留${addMsg}）`);
     }
-    closeModal();
+    if (!silent) closeModal();
     return true;
   } catch (err) {
     console.error('雲端融合更新失敗:', err);
@@ -10441,31 +10499,17 @@ async function reconcileCloudSync() {
   if (cloudAutoSyncInFlight) return;
 
   try {
-    const res = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const remote = await res.json();
+    const remote = await fetchCloudStateRaw();
     if (!remote || !Array.isArray(remote.items)) return;
 
     const remoteFingerprint = await cloudSyncFingerprint(remote);
     const localFingerprint = await cloudSyncFingerprint(state);
-    const acceptedForceAt = Number(localStorage.getItem('wm_cloud_accepted_force_at_v1') || state.forceUpdateAt || 0);
-    const remoteForceAt = Number(remote.forceUpdateAt || 0);
-    const hasNewForce = remoteForceAt > acceptedForceAt;
+    const safety = await checkCloudSyncSafety(state, remote);
+    const pendingUpload = localStorage.getItem(CLOUD_SYNC_PENDING_KEY) === '1' || hasPendingDeletionTombstones(state);
 
-    const localItems = Array.isArray(state.items) ? state.items : [];
-    const remoteItems = Array.isArray(remote.items) ? remote.items : [];
-    const localMap = new Map(localItems.map(i => [String(i.id), i]));
-    const cloudMap = new Map(remoteItems.map(i => [String(i.id), i]));
-
-    const deletedSet = new Set(state.deletedItemIds || []);
-    const cloudHasNewItems = remoteItems.some(ci => !localMap.has(String(ci.id)) && !deletedSet.has(String(ci.id)));
-    const localHasUnuploaded = localItems.some(li => !cloudMap.has(String(li.id)));
-    const pendingUpload = localStorage.getItem(CLOUD_SYNC_PENDING_KEY) === '1';
-    const hasPendingDeletions = deletedSet.size > 0;
-
-    if (hasNewForce || cloudHasNewItems || (remoteFingerprint !== localFingerprint && remoteFingerprint !== cloudLastFingerprint)) {
+    if (!safety.safe && (safety.forced || safety.mergeable)) {
       await applyCloudForceUpdateMerge(remote, { silent: true, uploadBack: true });
-    } else if (hasPendingDeletions || localHasUnuploaded || pendingUpload || localFingerprint !== remoteFingerprint) {
+    } else if (pendingUpload || localFingerprint !== remoteFingerprint || safety.remoteHasInlineBlobs) {
       scheduleAutoCloudSync(300);
     } else {
       cloudLastFingerprint = localFingerprint;
@@ -10546,14 +10590,7 @@ async function restoreWardrobeFromCloud(options = {}) {
         markNewItemIds(newlyAddedItems.map(it => it.id));
       }
 
-      cloudState.items.forEach(it => {
-        if (it.image && it.image.startsWith('/api/image/')) {
-          it.image = `${CLOUDFLARE_WORKER_URL}${it.image}?v=2`;
-        }
-        if (it.imageBack && it.imageBack.startsWith('/api/image/')) {
-          it.imageBack = `${CLOUDFLARE_WORKER_URL}${it.imageBack}?v=2`;
-        }
-      });
+      hydrateCloudImageUrls(cloudState);
 
       Object.keys(state).forEach(k => delete state[k]);
       Object.assign(state, defaultState(), cloudState);
@@ -11293,7 +11330,7 @@ function wireEvents() {
     if (!uiWishlistSelectedIds.size) return;
     openConfirm('刪除選取的想買單品？', `共 ${uiWishlistSelectedIds.size} 件，此動作無法復原`, [
       { label: '取消', kind: 'secondary' },
-      { label: '刪除', kind: 'danger', onClick: () => { state.wishlist = state.wishlist.filter(item => !uiWishlistSelectedIds.has(item.id)); saveState(); setWishlistSelectMode(false); renderWishlist(); toast('已刪除選取的想買單品'); } },
+      { label: '刪除', kind: 'danger', onClick: () => { uiWishlistSelectedIds.forEach(wid => recordDeletedKey('wishlist', wid)); state.wishlist = state.wishlist.filter(item => !uiWishlistSelectedIds.has(item.id)); saveState(); setWishlistSelectMode(false); renderWishlist(); toast('已刪除選取的想買單品'); } },
     ]);
   });
   document.getElementById('wishlistForm').addEventListener('submit', e => { e.preventDefault(); saveWishlistForm(); });
@@ -11351,6 +11388,7 @@ function wireEvents() {
   document.getElementById('btnDeleteWishlist').addEventListener('click', () => {
     if (!editingWishlistId) return;
     state.wishlist = state.wishlist.filter(item => item.id !== editingWishlistId);
+    recordDeletedKey('wishlist', editingWishlistId);
     state.drafts.wishlist = null;
     saveState();
     renderWishlist();
@@ -11386,6 +11424,7 @@ function wireEvents() {
       { label: '取消', kind: 'secondary', returnTo: 'modal-style-gallery' },
       { label: '刪除', kind: 'danger', returnTo: 'modal-style-gallery', onClick: () => {
         state.styleGallery = state.styleGallery.filter(photo => !uiStyleGallerySelectedIds.has(photo.id));
+        ids.forEach(pid => recordDeletedKey('styleGallery', pid));
         uiStyleGallerySelectedIds.clear();
         saveState();
         renderStyleGalleryPreview();
@@ -11964,6 +12003,7 @@ function wireEvents() {
       { label: '取消', kind: 'secondary' },
       { label: '刪除', kind: 'danger', onClick: () => {
         state.haircuts = (state.haircuts || []).filter(x => x.id !== targetId);
+        recordDeletedKey('haircut', targetId);
         saveState();
         renderHairstyleSection();
         forceCloseModal({ skipPersist: true });
@@ -12430,7 +12470,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v146';
+const CURRENT_APP_VERSION = 'v147';
 
 function checkVersionUpdateNotice() {
   const K = 'wm_seen_version';

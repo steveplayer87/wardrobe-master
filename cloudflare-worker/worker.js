@@ -919,19 +919,43 @@ export default {
             }
           }
           const contentHash = async value => {
-            const copy = { ...(value || {}) };
-            delete copy.updatedAt;
-            delete copy.syncMeta;
-            const stable = value => {
-              if (Array.isArray(value)) return value.map(stable);
-              if (value && typeof value === "object") {
-                return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]));
+            const stable = v => {
+              if (Array.isArray(v)) return v.map(stable);
+              if (typeof v === "string") {
+                if (v.length > 4096 && v.startsWith("data:")) {
+                  return `[data:${v.length}:${v.slice(0, 48)}:${v.slice(-32)}]`;
+                }
+                return v;
               }
-              return value;
+              if (v && typeof v === "object") {
+                return Object.fromEntries(
+                  Object.keys(v)
+                    .filter(k => k !== "updatedAt" && k !== "syncMeta" && k !== "deletedItemIds" && k !== "deletedKeys")
+                    .sort()
+                    .map(key => [key, stable(v[key])])
+                );
+              }
+              return v;
             };
-            const bytes = new TextEncoder().encode(JSON.stringify(stable(copy)));
+            const bytes = new TextEncoder().encode(JSON.stringify(stable(value || {})));
             const digest = await crypto.subtle.digest("SHA-256", bytes);
             return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+          };
+          const stripHistoryBlobs = v => {
+            if (Array.isArray(v)) return v.map(stripHistoryBlobs);
+            if (typeof v === "string") {
+              if (v.length > 2048 && v.startsWith("data:")) return "";
+              return v;
+            }
+            if (v && typeof v === "object") {
+              const out = {};
+              for (const k of Object.keys(v)) {
+                if (k === "geminiApiKey") continue;
+                out[k] = stripHistoryBlobs(v[k]);
+              }
+              return out;
+            }
+            return v;
           };
           if (current) {
             const previousHash = await contentHash(current);
@@ -944,23 +968,24 @@ export default {
               });
             }
             const history = await env.WARDROBE_STORE.get("app_state_history", "json") || [];
-            // 寫入歷史快照限流：同一個 15 分鐘區間只保存第一個版本，避免每次小修改都額外消耗一次 KV put。
-            // 主狀態仍即時保存；歷史保留最多 20 個不同內容版本。
+            // 寫入歷史快照限流：同一個 15 分鐘區間只保存第一個版本，並於快照內剝離任何大型遺留 data: Base64。
             const lastSnapshotAt = Number(history[0]?.savedAt) || 0;
             const snapshotIntervalMs = 15 * 60 * 1000;
             const hasThisVersion = history.some(entry => entry.hash === previousHash);
             const snapshotDue = !lastSnapshotAt || Date.now() - lastSnapshotAt >= snapshotIntervalMs;
             if (!hasThisVersion && snapshotDue) {
+              const sanitizedExisting = history.map(entry => ({
+                ...entry,
+                state: stripHistoryBlobs(entry.state || {})
+              }));
               const nextHistory = [{
                 id: `${current.updatedAt || Date.now()}-${previousHash.slice(0, 12)}`,
                 savedAt: Number(current.updatedAt) || Date.now(),
                 hash: previousHash,
-                state: current
-              }, ...history];
-              // KV 單一值有大小上限；不能只按版本數裁切，因每份衣櫥快照都可能很大。
-              // 保留最多 10 份，並將整包限制在 16 MiB，為 JSON/KV 上限留足空間。
-              const maxHistoryBytes = 16 * 1024 * 1024;
-              let trimmedHistory = nextHistory.slice(0, 10);
+                state: stripHistoryBlobs(current)
+              }, ...sanitizedExisting];
+              const maxHistoryBytes = 4 * 1024 * 1024;
+              let trimmedHistory = nextHistory.slice(0, 5);
               let historyPayload = JSON.stringify(trimmedHistory);
               while (trimmedHistory.length > 1 && new TextEncoder().encode(historyPayload).length > maxHistoryBytes) {
                 trimmedHistory.pop();
@@ -970,7 +995,6 @@ export default {
               if (historyBytes > maxHistoryBytes) {
                 console.warn(JSON.stringify({ event: "kv_write_audit", route: "/api/state", key: "app_state_history", outcome: "skipped_too_large", requestId, bytes: historyBytes }));
               } else {
-                // 歷史快照是附加功能：即使歷史寫入失敗，也不可阻斷主狀態保存。
                 try {
                   await env.WARDROBE_STORE.put("app_state_history", historyPayload);
                   console.log(JSON.stringify({ event: "kv_write_audit", route: "/api/state", key: "app_state_history", outcome: "put", requestId, bytes: historyBytes, snapshots: trimmedHistory.length }));
