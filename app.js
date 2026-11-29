@@ -23,8 +23,8 @@ const ICONS = {
   thermal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/><path d="M12 11v6M9.5 13.5l5 0"/></svg>`,
   bottom: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12l1 6.5-1.8 11a1 1 0 0 1-1 .8h-2a1 1 0 0 1-1-.8L12 12l-1.2 9a1 1 0 0 1-1 .8H7.8a1 1 0 0 1-1-.8L5 10l1-6.5Z"/><path d="M6 7.5h12"/></svg>`,
   outer: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 4.5 16 3a4 4 0 0 0-8 0L3.6 4.5A2 2 0 0 0 2 6.5V10c0 .6.4 1 1 1h2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9h2c.6 0 1-.4 1-1V6.5a2 2 0 0 0-1.6-2z"/><path d="M12 7v15"/><path d="M8 3v4.5l4 2.5 4-2.5V3"/></svg>`,
-  shoes: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8c0-3.5 1.5-4.5 3-4.5s3 1 3 4.5c0 3-.8 6-.8 8.5 0 2.5-.7 3.5-2.2 3.5S5.8 19 5.8 16.5C5.8 14 5 11.5 5 8Z"/><path d="M5.2 8.5h5.6M5.1 11.5h5.8"/><path d="M13 8c0-3.5 1.5-4.5 3-4.5s3 1 3 4.5c0 3-.8 6-.8 8.5 0 2.5-.7 3.5-2.2 3.5s-2.2-1-2.2-3.5c0-2.5-.8-5-.8-8.5Z"/><path d="M13.2 8.5h5.6M13.1 11.5h5.8"/></svg>`,
-  hat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14.5c0-4.5 2.5-8.5 6-8.5s6 4 6 8.5"/><path d="M12 6v8.5"/><path d="M3 15.5c2.5-1.5 6.5-2 9-2s6.5.5 9 2c0 0-2 3-9 3s-9-3-9-3z"/><circle cx="12" cy="5.8" r="0.75" fill="currentColor"/></svg>`,
+  shoes: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5v-3.8c0-.7.5-1.3 1.2-1.4 1.6-.3 3-.2 4.3-2.5.4-.7 1.3-.9 1.9-.3 1.4 1.4 3.4 2.5 6.4 3 1.9.3 3.2 1.6 3.2 3.3v1.7a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5Z"/><path d="M3.5 15.5h17"/><path d="M11.5 10.5l1.2-1.2M13.8 11.7l1-1.3"/></svg>`,
+  hat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 14c0-4.5 2.8-8 6.5-8s6.5 3.5 6.5 8"/><path d="M12 6v5.8"/><path d="M3 15.2c2.8-2 6-2.7 9-2.7s6.2.7 9 2.7c.4.3.2.9-.3 1.2-2.4 1.3-5.4 2.1-8.7 2.1s-6.3-.8-8.7-2.1c-.5-.3-.7-.9-.3-1.2Z"/><circle cx="12" cy="5.5" r="0.8" fill="currentColor"/></svg>`,
   accessory: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M12 12v8.5M9.5 20.5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
   pajamaTop: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l8-3 8 3v4a2 2 0 0 1-2 2h-1v7H7v-7H6a2 2 0 0 1-2-2V7z"/><path d="M12 4v16"/><path d="M9 10h6"/></svg>`,
   pajamaBottom: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l1 7-2 11h-3l-2-8-2 8H7L5 10l1-7z"/><path d="M6 7h12"/></svg>`,
@@ -70,10 +70,10 @@ const ICONS = {
   chevronRight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
 };
 const FIGURE_ICONS = {
-  hat: `<svg viewBox="0 0 50 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 30c0-10 5.5-18 13-18s13 8 13 18" fill="currentColor" fill-opacity=".12"/><path d="M25 12v18" opacity=".7"/><path d="M6 31.5c5.5-3 14-4 19-4s13.5 1 19 4c0 0-4.5 6.5-19 6.5s-19-6.5-19-6.5z" fill="currentColor" fill-opacity=".15"/><circle cx="25" cy="11.5" r="1.6" fill="currentColor" fill-opacity=".65"/></svg>`,
+  hat: `<svg viewBox="0 0 50 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 29c0-9.5 5.8-17 13.5-17s13.5 7.5 13.5 17" fill="currentColor" fill-opacity=".12"/><path d="M25 12v12.5" opacity=".7"/><path d="M5.5 31c6.2-4.2 13-5.6 19.5-5.6s13.3 1.4 19.5 5.6c.8.6.4 1.9-.6 2.5-5.2 2.9-11.6 4.5-18.9 4.5S11.3 36.4 6.1 33.5c-1-.6-1.4-1.9-.6-2.5Z" fill="currentColor" fill-opacity=".16"/><circle cx="25" cy="11.2" r="1.6" fill="currentColor" fill-opacity=".75"/></svg>`,
   top: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 6 8.5 9.8 3 19.2l7 3.6 2-3.3V41.5h24V19.5l2 3.3 7-3.6-5.5-9.4L30.5 6c-1.2 3-3.6 4.6-6.5 4.6S18.7 9 17.5 6Z" fill="currentColor" fill-opacity=".12"/><path d="M17.5 6c1 4.4 3.4 6.8 6.5 6.8S29.5 10.4 30.5 6" opacity=".75"/><path d="M12 37h24M10 22.8l2-3.3M38 22.8l-2-3.3" opacity=".6"/></svg>`,
   bottom: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5h23l3 37.5h-11L24 18.5l-3.5 24h-11Z" fill="currentColor" fill-opacity=".12"/><path d="M12.9 10.5h22.2M24 10.5v8" opacity=".75"/><path d="M15.5 14.5c1.6 0 3 .6 4 1.6M32.5 14.5c-1.6 0-3 .6-4 1.6" opacity=".6"/><circle cx="24" cy="12.6" r=".9" fill="currentColor" stroke="none" opacity=".7"/></svg>`,
-  shoes: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(1 4.5) scale(1.15 1) rotate(-5 12 20)"><path d="M6 6.4C6 2.9 8.6 1 12 1s6 1.9 6 5.4c0 3.9-1.5 6.6-1.7 10.4-.2 3.2 2.1 6.1 2.1 11.2 0 6.7-3 11.4-6.4 11.4s-6.4-4.7-6.4-11.4c0-5.1 2.3-8 2.1-11.2C7.5 13 6 10.3 6 6.4Z" fill="currentColor" fill-opacity=".14"/><path d="M8.7 6.6c0-2 1.3-3.1 3.3-3.1s3.3 1.1 3.3 3.1c0 2-1.2 3.3-3.3 3.3S8.7 8.6 8.7 6.6Z" opacity=".75"/><path d="M9.9 13.2h4.2M9.7 16.2h4.6M9.6 19.2h4.8" opacity=".7"/><path d="M7.4 29.6c2.4 1.8 6.8 1.8 9.2 0" opacity=".65"/></g><g transform="translate(47 4.5) scale(-1.15 1) rotate(-5 12 20)"><path d="M6 6.4C6 2.9 8.6 1 12 1s6 1.9 6 5.4c0 3.9-1.5 6.6-1.7 10.4-.2 3.2 2.1 6.1 2.1 11.2 0 6.7-3 11.4-6.4 11.4s-6.4-4.7-6.4-11.4c0-5.1 2.3-8 2.1-11.2C7.5 13 6 10.3 6 6.4Z" fill="currentColor" fill-opacity=".14"/><path d="M8.7 6.6c0-2 1.3-3.1 3.3-3.1s3.3 1.1 3.3 3.1c0 2-1.2 3.3-3.3 3.3S8.7 8.6 8.7 6.6Z" opacity=".75"/><path d="M9.9 13.2h4.2M9.7 16.2h4.6M9.6 19.2h4.8" opacity=".7"/><path d="M7.4 29.6c2.4 1.8 6.8 1.8 9.2 0" opacity=".65"/></g></svg>`
+  shoes: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 33.5v-8.2c0-1.5 1.1-2.8 2.6-3 3.4-.6 6.4-.4 9.2-5.4.8-1.5 2.7-1.9 4-.6 3 3 7.3 5.4 13.8 6.4 4.1.7 6.9 3.4 6.9 7.1v3.7a3.2 3.2 0 0 1-3.2 3.2H9.7a3.2 3.2 0 0 1-3.2-3.2Z" fill="currentColor" fill-opacity=".13"/><path d="M6.5 31.2h36.5" opacity=".75"/><path d="M23.5 20.5l2.4-2.4M28.2 23.2l2.1-2.6M13 24.5c1.4 1.8 3.2 3.2 5.4 4" opacity=".65"/></svg>`
 };
 function applyStaticIcons() {
   document.querySelectorAll('[data-icon]').forEach(el => {
@@ -314,15 +314,35 @@ function addDays(dateStr, n) {
   d.setDate(d.getDate() + n);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
-function fmtDate(dateStr) {
-  // display dates with "/" per the user's preference; storage stays ISO
-  // (yyyy-mm-dd) since <input type="date"> requires that internally.
-  return dateStr ? dateStr.replace(/-/g, '/') : '';
+function fmtDate(input) {
+  if (input === null || input === undefined || input === '') return '';
+  if (input instanceof Date) {
+    if (Number.isNaN(input.getTime())) return '';
+    return `${input.getFullYear()}/${String(input.getMonth() + 1).padStart(2, '0')}/${String(input.getDate()).padStart(2, '0')}`;
+  }
+  if (typeof input === 'number' && Number.isFinite(input)) {
+    const d = new Date(input);
+    return Number.isNaN(d.getTime()) ? '' : fmtDate(d);
+  }
+  const s = String(input).trim();
+  const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|T|\s)/);
+  if (m) {
+    return `${m[1]}/${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}`;
+  }
+  const parsed = new Date(s);
+  if (!Number.isNaN(parsed.getTime())) return fmtDate(parsed);
+  return s.replace(/-/g, '/');
+}
+function fmtDateTime(input) {
+  if (input === null || input === undefined || input === '') return '';
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return fmtDate(input);
+  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 function fmtHeaderDate() {
   const d = new Date();
   const weekday = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][d.getDay()];
-  return `${d.getMonth()+1}月${d.getDate()}日・${weekday}`;
+  return `${fmtDate(d)}・${weekday}`;
 }
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2957,7 +2977,7 @@ function syncWeatherSettings() {
   if (status) {
     const area = weatherAreaLabel(w);
     status.textContent = w.city && w.current
-      ? `目前地點：${area}・上次更新 ${new Date(w.updatedAt || Date.now()).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}`
+      ? `目前地點：${area}・上次更新 ${fmtDateTime(w.updatedAt || Date.now())}`
       : (w.city ? `目前地點：${area}・等待天氣資料` : '選擇城市或使用 GPS 定位後，景觀窗會顯示目前天氣。');
   }
   if (offsetInput && offsetValue) {
@@ -3407,7 +3427,7 @@ function renderWeatherDetailModal() {
     const srcText = detail.source === 'CWA'
       ? `中央氣象署${detail.stationName ? `（${detail.stationName}站）` : ''}`
       : (detail.source || '氣象資料');
-    const timeText = w.updatedAt ? new Date(w.updatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) : '';
+    const timeText = w.updatedAt ? fmtDateTime(w.updatedAt) : '';
     metaEl.textContent = timeText ? `${srcText}・${timeText} 更新` : srcText;
   }
 
@@ -3544,17 +3564,23 @@ function renderWeatherTrendChart(trend) {
   }
 
   const times = trend.times;
-  const maxs = trend.maxs.map(v => Number.isFinite(Number(v)) ? Math.round(Number(v)) : 22);
-  const mins = trend.mins.map(v => Number.isFinite(Number(v)) ? Math.round(Number(v)) : 16);
-  const codes = trend.codes || [];
+  const rawMaxs = Array.isArray(trend.maxs) ? trend.maxs : [];
+  const rawMins = Array.isArray(trend.mins) ? trend.mins : [];
+  const validMaxs = rawMaxs.map(Number).filter(Number.isFinite);
+  const validMins = rawMins.map(Number).filter(Number.isFinite);
+  const fallbackMax = validMaxs.length ? validMaxs[validMaxs.length - 1] : 24;
+  const fallbackMin = validMins.length ? validMins[validMins.length - 1] : 18;
+  const maxs = times.map((_, idx) => Number.isFinite(Number(rawMaxs[idx])) ? Math.round(Number(rawMaxs[idx])) : Math.round(fallbackMax));
+  const mins = times.map((_, idx) => Number.isFinite(Number(rawMins[idx])) ? Math.round(Number(rawMins[idx])) : Math.round(fallbackMin));
+  const codes = Array.isArray(trend.codes) ? trend.codes : [];
   const count = times.length;
   const todayIndex = times.indexOf(todayStr());
 
   const colW = 54;
-  const totalW = count * colW;
-  const chartH = 170;
-  const padTop = 38;
-  const padBtm = 32;
+  const totalW = Math.max(count * colW, 300);
+  const chartH = 212;
+  const padTop = 44;
+  const padBtm = 36;
   const plotH = chartH - padTop - padBtm;
 
   const allVals = [...maxs, ...mins];
@@ -3576,40 +3602,42 @@ function renderWeatherTrendChart(trend) {
 
   for (let i = 0; i < count; i++) {
     const x = getX(i);
-    const dateStr = times[i];
+    const dateStr = String(times[i] || '');
     const isToday = i === todayIndex;
-    const parts = dateStr.split('-');
-    const displayDate = isToday ? '今天' : `${Number(parts[1])}/${Number(parts[2])}`;
+    const parts = dateStr.split(/[-/]/);
+    const displayDate = isToday
+      ? '今天'
+      : (parts.length >= 3 ? `${parts[1].padStart(2, '0')}/${parts[2].padStart(2, '0')}` : dateStr);
 
-    // 在天氣有變化或開頭的節點上緣繪製 SVG 天氣圖示
     const prevCode = i > 0 ? codes[i - 1] : -1;
     const curCode = codes[i] ?? 0;
     const isWeatherChange = i === 0 || curCode !== prevCode || isToday;
     if (isWeatherChange) {
+      const iconSvg = weatherSvgIcon(curCode, false).replace('<svg ', '<svg width="20" height="20" ');
       iconsHtml += `
-        <g transform="translate(${x - 11}, 6)">
-          ${weatherSvgIcon(curCode, false)}
+        <g transform="translate(${x - 10}, 6)" color="#475569">
+          ${iconSvg}
         </g>
       `;
     }
 
     labelsHtml += `
-      <text x="${x}" y="${chartH - 8}" text-anchor="middle" font-size="10.5" font-weight="${isToday ? '800' : '600'}" fill="${isToday ? '#2563eb' : '#64748b'}">${displayDate}</text>
+      <text x="${x}" y="${chartH - 10}" text-anchor="middle" font-size="10.5" font-weight="${isToday ? '800' : '600'}" fill="${isToday ? '#2563eb' : '#64748b'}">${displayDate}</text>
     `;
   }
 
   const svgHtml = `
-    <svg width="${totalW}" height="${chartH}" style="display:block;overflow:visible;">
+    <svg width="${totalW}" height="${chartH}" viewBox="0 0 ${totalW} ${chartH}" style="display:block;min-width:${totalW}px;">
       ${todayIndex >= 0 ? `<rect x="${todayIndex * colW + 4}" y="2" width="${colW - 8}" height="${chartH - 4}" rx="12" fill="rgba(58,136,233,0.08)" />` : ''}
       <path d="${maxPathD}" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
       <path d="${minPathD}" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
       ${maxPoints.map(p => `
         <circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#f97316" stroke="#fff" stroke-width="1.5" />
-        <text x="${p.x}" y="${p.y - 7}" text-anchor="middle" font-size="10.5" font-weight="750" fill="#c2410c">${p.val}°</text>
+        <text x="${p.x}" y="${p.y - 8}" text-anchor="middle" font-size="11" font-weight="750" fill="#c2410c">${p.val}°</text>
       `).join('')}
       ${minPoints.map(p => `
         <circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#3b82f6" stroke="#fff" stroke-width="1.5" />
-        <text x="${p.x}" y="${p.y + 14}" text-anchor="middle" font-size="10.5" font-weight="750" fill="#1d4ed8">${p.val}°</text>
+        <text x="${p.x}" y="${p.y + 15}" text-anchor="middle" font-size="11" font-weight="750" fill="#1d4ed8">${p.val}°</text>
       `).join('')}
       ${iconsHtml}
       ${labelsHtml}
@@ -3618,12 +3646,14 @@ function renderWeatherTrendChart(trend) {
 
   container.innerHTML = svgHtml;
 
-  requestAnimationFrame(() => {
-    if (todayIndex >= 0) {
+  const centerTodayScroll = () => {
+    if (todayIndex >= 0 && container.clientWidth > 0) {
       const scrollPos = Math.max(0, todayIndex * colW - (container.clientWidth / 2) + (colW / 2));
       container.scrollLeft = scrollPos;
     }
-  });
+  };
+  requestAnimationFrame(centerTodayScroll);
+  setTimeout(centerTodayScroll, 60);
 }
 
 let isFetchingDailyTrend = false;
@@ -3658,7 +3688,16 @@ async function ensureDailyTrendLoaded() {
 }
 
 async function refreshCurrentLocationAndWeather() {
-  if (navigator.geolocation) {
+  let canAutoGeo = false;
+  if (navigator.geolocation && navigator.permissions && typeof navigator.permissions.query === 'function') {
+    try {
+      const perm = await navigator.permissions.query({ name: 'geolocation' });
+      canAutoGeo = perm?.state === 'granted';
+    } catch (_) {
+      canAutoGeo = false;
+    }
+  }
+  if (canAutoGeo && navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const lat = pos.coords.latitude;
@@ -3688,15 +3727,15 @@ async function refreshCurrentLocationAndWeather() {
           longitude: lon
         });
         saveState({ skipHistory: true });
-        await refreshWeather(true);
+        await refreshWeather(false);
       },
       () => {
-        refreshWeather(true);
+        refreshWeather(false);
       },
-      { timeout: 8000, maximumAge: 60000 }
+      { timeout: 8000, maximumAge: 600000 }
     );
   } else {
-    refreshWeather(true);
+    refreshWeather(false);
   }
 }
 
@@ -3710,7 +3749,7 @@ function openWeatherDetailModal() {
   uiWeatherDetailDay = 'today';
   renderWeatherDetailModal();
   openModal('modal-weather-detail');
-  refreshCurrentLocationAndWeather();
+  refreshWeather(false);
 }
 
 function syncHomeRackExpansion() {
@@ -4981,11 +5020,9 @@ function renderHistory() {
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 function formatDayWithWeekday(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
-  const m = d.getMonth() + 1;
-  const day = d.getDate();
   const w = WEEKDAYS[d.getDay()];
   const isToday = dateStr === todayStr();
-  return `${m}月${day}日 (${w}${isToday ? ' · 今天' : ''})`;
+  return `${fmtDate(dateStr)} (${w}${isToday ? ' · 今天' : ''})`;
 }
 
 function renderCalStats() {
@@ -5937,8 +5974,8 @@ function openWeatherAlert(notification = null) {
   const dTom = new Date();
   dTom.setDate(dTom.getDate() + 1);
   const weekDays = ['日', '一', '二', '三', '四', '五', '六'];
-  const todayFmt = `${dToday.getMonth() + 1}/${dToday.getDate()} (${weekDays[dToday.getDay()]})`;
-  const tomFmt = `${dTom.getMonth() + 1}/${dTom.getDate()} (${weekDays[dTom.getDay()]})`;
+  const todayFmt = `${fmtDate(dToday)} (${weekDays[dToday.getDay()]})`;
+  const tomFmt = `${fmtDate(dTom)} (${weekDays[dTom.getDay()]})`;
 
   if (currentEl) {
     currentEl.innerHTML = `
@@ -6657,7 +6694,7 @@ function openItemDetail(itemId) {
     <div class="detail-meta">
       ${item.purchaseDate ? `購買日期：${fmtDate(item.purchaseDate)}<br>` : ''}
       ${item.price != null ? `價格：$${item.price}<br>` : ''}
-      加入衣櫥：${new Date(item.createdAt).toLocaleDateString('zh-TW')}
+      加入衣櫥：${fmtDate(item.createdAt)}
     </div>
     ${deodList.length ? `
       <p class="wear-history-heading">除臭歷史（共 ${deodList.length} 次）</p>
@@ -6844,8 +6881,10 @@ function openItemDetail(itemId) {
       if (submitBtn) {
         submitBtn.onclick = () => {
           retireItem(item.id);
-          closeModal();
-          renderWardrobe();
+          modalReturnTo = null;
+          modalStack = [];
+          forceCloseModal({ skipPersist: true });
+          activateView('wardrobe');
           toast(`已將「${item.name}」移至典藏`);
         };
       }
@@ -7662,6 +7701,12 @@ function pushModal(id, onReturn) {
   openModal(id, { onReturn });
 }
 function openModal(id, opts = {}) {
+  const sheet = document.getElementById(id);
+  if (!sheet) return;
+  if (sheet._closeTimer) {
+    clearTimeout(sheet._closeTimer);
+    sheet._closeTimer = null;
+  }
   const current = document.querySelector('.modal-sheet.is-active:not(.is-behind)') || document.querySelector('.modal-sheet.is-active');
   if (current && current.id !== id && !opts.fromStack) {
     persistTransientForms();
@@ -7675,22 +7720,27 @@ function openModal(id, opts = {}) {
   }
   document.querySelectorAll('.modal-sheet').forEach(s => {
     if (s.id !== id && !modalStack.some(m => m.id === s.id)) {
+      if (s._closeTimer) { clearTimeout(s._closeTimer); s._closeTimer = null; }
       s.classList.remove('is-active', 'is-shown', 'is-behind', 'is-dragging');
       s.style.transform = '';
       s.style.transition = '';
       s.style.zIndex = '';
     }
   });
-  const sheet = document.getElementById(id);
-  if (!sheet) return;
+  const alreadyShown = sheet.classList.contains('is-active') && sheet.classList.contains('is-shown');
   sheet.scrollTop = 0;
   sheet.classList.remove('is-behind', 'is-dragging');
-  sheet.style.transform = '';
-  sheet.style.transition = '';
-  sheet.classList.add('is-active');
   sheet.style.zIndex = String(610 + modalStack.length * 10);
   const overlay = document.getElementById('modalOverlay');
   if (overlay) overlay.classList.add('is-open');
+  if (alreadyShown) {
+    sheet.style.transform = '';
+    sheet.style.transition = '';
+    return;
+  }
+  sheet.style.transform = '';
+  sheet.style.transition = '';
+  sheet.classList.add('is-active');
   void sheet.offsetHeight;
   requestAnimationFrame(() => {
     sheet.classList.add('is-shown');
@@ -7711,6 +7761,7 @@ function forceCloseModal(options = {}) {
   const overlay = document.getElementById('modalOverlay');
   if (overlay) overlay.classList.remove('is-open');
   document.querySelectorAll('.modal-sheet').forEach(s => {
+    if (s._closeTimer) { clearTimeout(s._closeTimer); s._closeTimer = null; }
     s.classList.remove('is-active', 'is-shown', 'is-behind', 'is-dragging');
     s.style.transform = '';
     s.style.transition = '';
@@ -7753,30 +7804,36 @@ function closeModal() {
   if (modalStack.length > 0) {
     const prev = modalStack.pop();
     if (prev && prev.id && prev.id !== activeSheet.id) {
-      activeSheet.classList.remove('is-shown');
-      activeSheet.style.transition = 'transform var(--dur-sheet-close) var(--ease-sheet)';
-      activeSheet.style.transform = 'translateY(100%)';
-      setTimeout(() => {
-        activeSheet.classList.remove('is-active', 'is-dragging');
-        activeSheet.style.zIndex = '';
-        activeSheet.style.transform = '';
-        activeSheet.style.transition = '';
-        syncModalOverlayState();
-      }, 220);
-
       const prevSheet = document.getElementById(prev.id);
       if (prevSheet) {
+        if (prevSheet._closeTimer) {
+          clearTimeout(prevSheet._closeTimer);
+          prevSheet._closeTimer = null;
+        }
         prevSheet.classList.remove('is-behind');
         prevSheet.classList.add('is-active', 'is-shown');
+        prevSheet.style.transition = '';
         prevSheet.style.transform = '';
         prevSheet.style.zIndex = String(610 + modalStack.length * 10);
         modalReturnTo = prev.returnTo || null;
         if (prev.onReturn) {
           try { prev.onReturn(); } catch (e) { console.error(e); }
         }
-        syncModalOverlayState();
-        return;
       }
+      activeSheet.style.transition = 'transform var(--dur-sheet-close) var(--ease-sheet)';
+      activeSheet.classList.remove('is-shown');
+      activeSheet.style.transform = 'translateY(100%)';
+      if (activeSheet._closeTimer) clearTimeout(activeSheet._closeTimer);
+      activeSheet._closeTimer = setTimeout(() => {
+        activeSheet._closeTimer = null;
+        activeSheet.classList.remove('is-active', 'is-dragging');
+        activeSheet.style.zIndex = '';
+        activeSheet.style.transform = '';
+        activeSheet.style.transition = '';
+        syncModalOverlayState();
+      }, 260);
+      syncModalOverlayState();
+      return;
     }
   }
 
@@ -8858,18 +8915,6 @@ let tryonTitleClickTimer = null;
 let tryonTitleClickCount = 0;
 
 function handleTryonTitleClick() {
-  const extraCats = ['outer', 'shoes', 'accessory', 'hat', 'pajamaTop', 'sportPants', 'pajamaBottom'];
-  if (extraCats.includes(tryonCurrentSlot)) {
-    const idx = extraCats.indexOf(tryonCurrentSlot);
-    const nextCat = extraCats[(idx + 1) % extraCats.length];
-    const chipsWrap = document.getElementById('tryonCategoryChips');
-    if (chipsWrap) {
-      chipsWrap.querySelectorAll('.chip').forEach(c => c.classList.toggle('is-active', c.dataset.cat === nextCat));
-    }
-    renderTryonGridFor(nextCat, nextCat);
-    toast(`已切換至：${categoryLabel(nextCat)}`);
-    return;
-  }
   if (!['top', 'inner', 'thermal'].includes(tryonCurrentSlot)) return;
   tryonTitleClickCount++;
   if (tryonTitleClickCount === 1) {
@@ -9188,7 +9233,7 @@ function openExtrasPicker() {
   window._pajamaChangingMode = false;
   window._sportPantsChangingMode = false;
   const titleBtn = document.getElementById('tryonTitleBtn');
-  if (titleBtn) titleBtn.classList.add('is-switchable');
+  if (titleBtn) titleBtn.classList.remove('is-switchable');
   document.getElementById('tryonTitle').textContent = '選擇其他單品';
   resetTryonToolbar();
   const chipsWrap = document.getElementById('tryonCategoryChips');
@@ -9719,7 +9764,7 @@ function setCloudSyncStatus(status, detail) {
   const lastAt = Number(localStorage.getItem(CLOUD_SYNC_LAST_AT_KEY)) || 0;
   detailEl.textContent = detail || (status === 'offline' ? '恢復網路後自動同步' :
     status === 'pending' ? '有網路時自動上傳' : status === 'syncing' ? '正在上傳資料與必要照片' :
-    status === 'synced' ? (lastAt ? '上次同步：' + new Date(lastAt).toLocaleString() : '資料已建立同步基準') :
+    status === 'synced' ? (lastAt ? '上次同步：' + fmtDateTime(lastAt) : '資料已建立同步基準') :
     status === 'blocked' ? '為避免資料遺失，已暫停上傳' : status === 'error' ? '保留變更，稍後自動重試' : '有變更時自動同步');
 }
 
@@ -9825,8 +9870,8 @@ async function checkCloudSyncSafety(localState = state, preFetchedRemote = null)
     const remotePhotos = photoCount(remoteItems);
     if (remotePhotos > localPhotos && deletedSet.size === 0) issues.push(`雲端多 ${remotePhotos - localPhotos} 個照片參照`);
     const delKeySet = new Set(local.deletedKeys || state.deletedKeys || []);
-    const keyMap = { ootdHistory: 'ootd', wishlist: 'wishlist', styleGallery: 'styleGallery', haircuts: 'haircut' };
-    for (const [key, label] of [['ootdHistory', '歷史穿搭'], ['wishlist', '想買清單'], ['styleGallery', '風格圖庫'], ['haircuts', '理髮紀錄'], ['consumables', '生活耗材'], ['sandboxItems', '沙盒單品'], ['sandboxes', '沙盒']]) {
+    const keyMap = { ootdHistory: 'ootd', wishlist: 'wishlist', styleGallery: 'styleGallery', haircuts: 'haircut', skincare: 'skincare' };
+    for (const [key, label] of [['ootdHistory', '歷史穿搭'], ['wishlist', '想買清單'], ['styleGallery', '風格圖庫'], ['haircuts', '理髮紀錄'], ['skincare', '膚況保養'], ['consumables', '生活耗材'], ['sandboxItems', '沙盒單品'], ['sandboxes', '沙盒']]) {
       const prefix = keyMap[key];
       const localCount = Array.isArray(local[key]) ? local[key].length : 0;
       const remoteArr = Array.isArray(remote[key]) ? remote[key] : [];
@@ -10738,6 +10783,8 @@ function wireEvents() {
     };
     state.skincare.unshift(newRecord);
     saveState({ action: `新增 ${formatDayWithWeekday(date)} 保養紀錄` });
+    persistStateToDB();
+    renderSkincareSection();
     renderHistory();
     closeModal();
     toast('已儲存保養紀錄');
@@ -10982,7 +11029,6 @@ function wireEvents() {
   document.getElementById('btnImportData').addEventListener('click', () => openModal('modal-import-source'));
   document.getElementById('btnImportLocalBackup')?.addEventListener('click', () => { closeModal(); document.getElementById('importFileInput').click(); });
   document.getElementById('btnImportCloudBackup')?.addEventListener('click', () => { closeModal(); restoreWardrobeFromCloud(); });
-  document.getElementById('btnRecoverSafetyBackup')?.addEventListener('click', () => recoverFromSafetyBackup({ silent: false }));
   document.getElementById('importFileInput').addEventListener('change', async e => {
     const file = e.target.files[0];
     if (!file) return;
@@ -11932,6 +11978,7 @@ function wireEvents() {
       }
     } else {
       forceCloseModal({ skipPersist: true });
+      if (archiveDirect) activateView('wardrobe');
     }
     return true;
   }
@@ -12067,6 +12114,7 @@ function wireEvents() {
       toast('已新增保養紀錄');
     }
     saveState();
+    persistStateToDB();
     renderSkincareSection();
     renderHistory();
     forceCloseModal({ skipPersist: true });
@@ -12079,7 +12127,9 @@ function wireEvents() {
       { label: '取消', kind: 'secondary' },
       { label: '刪除', kind: 'danger', onClick: () => {
         state.skincare = (state.skincare || []).filter(x => x.id !== targetId);
+        recordDeletedKey('skincare', targetId);
         saveState();
+        persistStateToDB();
         renderSkincareSection();
         renderHistory();
         forceCloseModal({ skipPersist: true });
@@ -12129,7 +12179,17 @@ function wireEvents() {
   });
 
   document.getElementById('btnRetireItem').addEventListener('click', () => {
-    if (editingItemId) { formDirty = false; retireItem(editingItemId); closeModal(); }
+    if (editingItemId) {
+      const targetId = editingItemId;
+      formDirty = false;
+      modalReturnTo = null;
+      modalStack = [];
+      if (editingInDetailDrawer) unmountEditFormFromDetailDrawer();
+      editingItemId = null;
+      retireItem(targetId);
+      forceCloseModal({ skipPersist: true });
+      activateView('wardrobe');
+    }
   });
   document.getElementById('btnDeleteItem').addEventListener('click', () => {
     if (!editingItemId) return;
@@ -12393,7 +12453,7 @@ function wireEvents() {
     renderNotifications();
   });
   document.getElementById('btnWeatherAlertWardrobe')?.addEventListener('click', () => {
-    closeModal();
+    forceCloseModal({ skipPersist: true });
     openWeatherDetailModal();
   });
 
@@ -12478,18 +12538,59 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v148';
+const CURRENT_APP_VERSION = 'v149';
+
+function checkOverdueConsumableAlert() {
+  const K = 'wm_consumable_popup_shown_v1';
+  try {
+    if (sessionStorage.getItem(K) === '1') return;
+  } catch (_) {}
+  const overdueNotifs = getNotifications().filter(n => n.type === 'consumable');
+  if (!overdueNotifs.length) return;
+  const activeModal = document.querySelector('.modal-sheet.is-active');
+  if (activeModal) return;
+  try { sessionStorage.setItem(K, '1'); } catch (_) {}
+  if (overdueNotifs.length === 1) {
+    const target = overdueNotifs[0];
+    openConfirm('生活用品更換提醒', `${target.text}。是否要現在處理並重新計算週期？`, [
+      { label: '稍後處理', kind: 'secondary' },
+      { label: '立即處理', kind: 'primary', onClick: () => handleConsumableReset(target.id) }
+    ]);
+  } else {
+    const lines = overdueNotifs.map(n => n.text).join('\n');
+    openConfirm('生活用品更換提醒', lines, [
+      { label: '稍後處理', kind: 'secondary' },
+      { label: '前往提醒中心', kind: 'primary', onClick: () => {
+        setTimeout(() => {
+          renderNotifications();
+          openModal('modal-notifications');
+        }, 50);
+      } }
+    ]);
+  }
+}
 
 function checkVersionUpdateNotice() {
   const K = 'wm_seen_version';
   let seen = null;
   try { seen = localStorage.getItem(K); } catch (e) {}
-  if (seen === CURRENT_APP_VERSION) return;
+  if (seen === CURRENT_APP_VERSION) {
+    setTimeout(() => checkOverdueConsumableAlert(), 650);
+    return;
+  }
   setTimeout(() => {
     const historyWrap = document.getElementById('releaseNotesHistoryWrap');
     const titleEl = document.getElementById('releaseNotesTitle');
     if (historyWrap) historyWrap.classList.add('is-hidden');
     if (titleEl) titleEl.textContent = `已更新至 ${CURRENT_APP_VERSION}`;
+    const noteModal = document.getElementById('modal-release-notes');
+    if (noteModal && !noteModal._consumableHooked) {
+      noteModal._consumableHooked = true;
+      const hookClose = () => {
+        setTimeout(() => checkOverdueConsumableAlert(), 320);
+      };
+      noteModal.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', hookClose, { once: true }));
+    }
     openModal('modal-release-notes');
     try { localStorage.setItem(K, CURRENT_APP_VERSION); } catch (e) {}
   }, 700);
@@ -13769,7 +13870,7 @@ async function init() {
       window.location.reload();
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=20261023_100').then(reg => {
+      navigator.serviceWorker.register('sw.js?v=20261129_149').then(reg => {
         reg.update().catch(() => {});
         if (reg.waiting) {
           reg.waiting.postMessage({ type: 'SKIP_WAITING' });
