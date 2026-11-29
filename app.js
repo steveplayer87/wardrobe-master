@@ -9983,7 +9983,7 @@ async function syncEverythingToCloud() {
       }
     }
     const ok = await backupWardrobeToCloud({ silent: true, safetyChecked: true });
-    if (!ok) throw new Error('衣櫥資料上傳失敗');
+    if (!ok) throw new Error(backupWardrobeToCloud.lastError || '衣櫥資料上傳失敗');
     cloudLastFingerprint = await cloudSyncFingerprint(state);
     localStorage.setItem(CLOUD_SYNC_FINGERPRINT_KEY, cloudLastFingerprint);
     localStorage.setItem(CLOUD_SYNC_LAST_AT_KEY, String(Date.now()));
@@ -10216,6 +10216,7 @@ async function importLaundryHistoryFromNotion() {
 }
 
 async function backupWardrobeToCloud(options = {}) {
+  backupWardrobeToCloud.lastError = '';
   const silent = !!options.silent;
   if (!silent) toast('正在同步備份至 Cloudflare...');
   try {
@@ -10225,12 +10226,14 @@ async function backupWardrobeToCloud(options = {}) {
       if (!safety.safe) {
         if (safety.offline) {
           setCloudSyncStatus('offline');
+          backupWardrobeToCloud.lastError = '目前處於離線狀態';
           return false;
         }
         if ((safety.forced || safety.mergeable) && safety.remote) {
           await applyCloudForceUpdateMerge(safety.remote, { silent: true, uploadBack: false });
           textData = JSON.parse(JSON.stringify(state));
         } else {
+          backupWardrobeToCloud.lastError = safety.message || '無法確認雲端狀態';
           setCloudSyncStatus('error', safety.message);
           if (!silent) toast(safety.message || '無法確認雲端狀態，已暫停上傳');
           return false;
@@ -10262,15 +10265,19 @@ async function backupWardrobeToCloud(options = {}) {
       await offloadDataUriField(textData.profile, 'avatar', 'profile_avatar', uploadedImageIds, imagesToUpload);
     }
 
-    await Promise.all(imagesToUpload.map(async img => {
-      const imageRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/image/${img.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: img.data
-      });
-      if (!imageRes.ok) throw new Error(`照片版本上傳失敗：${img.id}`);
-      uploadedImageIds.add(img.id);
-    }));
+    // 分批上傳圖片（每次最多 4 張），避免手機瀏覽器並行過多連線逾時
+    for (let idx = 0; idx < imagesToUpload.length; idx += 4) {
+      const chunk = imagesToUpload.slice(idx, idx + 4);
+      await Promise.all(chunk.map(async img => {
+        const imageRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/image/${img.id}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: img.data
+        });
+        if (!imageRes.ok) throw new Error(`照片上傳失敗(${imageRes.status})：${img.id}`);
+        uploadedImageIds.add(img.id);
+      }));
+    }
     if (imagesToUpload.length) {
       try {
         localStorage.setItem('wm_cloud_uploaded_images_v1', JSON.stringify(Array.from(uploadedImageIds).slice(-2000)));
@@ -10326,6 +10333,7 @@ async function backupWardrobeToCloud(options = {}) {
     return true;
   } catch (err) {
     console.error('雲端備份失敗:', err);
+    backupWardrobeToCloud.lastError = err?.message || '網路或伺服器錯誤';
     if (!silent) toast('雲端備份失敗：' + err.message);
     return false;
   }
@@ -12470,7 +12478,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v147';
+const CURRENT_APP_VERSION = 'v148';
 
 function checkVersionUpdateNotice() {
   const K = 'wm_seen_version';

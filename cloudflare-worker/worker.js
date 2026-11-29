@@ -967,41 +967,42 @@ export default {
                 headers: { ...corsHeaders, "Content-Type": "application/json" }
               });
             }
-            const history = await env.WARDROBE_STORE.get("app_state_history", "json") || [];
-            // 寫入歷史快照限流：同一個 15 分鐘區間只保存第一個版本，並於快照內剝離任何大型遺留 data: Base64。
-            const lastSnapshotAt = Number(history[0]?.savedAt) || 0;
-            const snapshotIntervalMs = 15 * 60 * 1000;
-            const hasThisVersion = history.some(entry => entry.hash === previousHash);
-            const snapshotDue = !lastSnapshotAt || Date.now() - lastSnapshotAt >= snapshotIntervalMs;
-            if (!hasThisVersion && snapshotDue) {
-              const sanitizedExisting = history.map(entry => ({
-                ...entry,
-                state: stripHistoryBlobs(entry.state || {})
-              }));
-              const nextHistory = [{
-                id: `${current.updatedAt || Date.now()}-${previousHash.slice(0, 12)}`,
-                savedAt: Number(current.updatedAt) || Date.now(),
-                hash: previousHash,
-                state: stripHistoryBlobs(current)
-              }, ...sanitizedExisting];
-              const maxHistoryBytes = 4 * 1024 * 1024;
-              let trimmedHistory = nextHistory.slice(0, 5);
-              let historyPayload = JSON.stringify(trimmedHistory);
-              while (trimmedHistory.length > 1 && new TextEncoder().encode(historyPayload).length > maxHistoryBytes) {
-                trimmedHistory.pop();
-                historyPayload = JSON.stringify(trimmedHistory);
-              }
-              const historyBytes = new TextEncoder().encode(historyPayload).length;
-              if (historyBytes > maxHistoryBytes) {
-                console.warn(JSON.stringify({ event: "kv_write_audit", route: "/api/state", key: "app_state_history", outcome: "skipped_too_large", requestId, bytes: historyBytes }));
-              } else {
-                try {
+            try {
+              // 改以 text 讀取並先測大小；若為超過 2 MiB 的舊版肥大歷史包，直接略過解析重置為輕量版，避免超出 Worker CPU 上限
+              const rawHistory = await env.WARDROBE_STORE.get("app_state_history", "text");
+              const history = (rawHistory && rawHistory.length <= 2 * 1024 * 1024) ? JSON.parse(rawHistory) : [];
+              const safeHistory = Array.isArray(history) ? history : [];
+              const lastSnapshotAt = Number(safeHistory[0]?.savedAt) || 0;
+              const snapshotIntervalMs = 15 * 60 * 1000;
+              const hasThisVersion = safeHistory.some(entry => entry.hash === previousHash);
+              const snapshotDue = !rawHistory || rawHistory.length > 2 * 1024 * 1024 || (!hasThisVersion && (!lastSnapshotAt || Date.now() - lastSnapshotAt >= snapshotIntervalMs));
+              if (snapshotDue) {
+                const nextHistory = [{
+                  id: `${current.updatedAt || Date.now()}-${previousHash.slice(0, 12)}`,
+                  savedAt: Number(current.updatedAt) || Date.now(),
+                  hash: previousHash,
+                  state: stripHistoryBlobs(current)
+                }, ...safeHistory.map(entry => ({
+                  ...entry,
+                  state: stripHistoryBlobs(entry.state || {})
+                }))];
+                const maxHistoryBytes = 2 * 1024 * 1024;
+                let trimmedHistory = nextHistory.slice(0, 5);
+                let historyPayload = JSON.stringify(trimmedHistory);
+                while (trimmedHistory.length > 1 && new TextEncoder().encode(historyPayload).length > maxHistoryBytes) {
+                  trimmedHistory.pop();
+                  historyPayload = JSON.stringify(trimmedHistory);
+                }
+                const historyBytes = new TextEncoder().encode(historyPayload).length;
+                if (historyBytes <= maxHistoryBytes) {
                   await env.WARDROBE_STORE.put("app_state_history", historyPayload);
                   console.log(JSON.stringify({ event: "kv_write_audit", route: "/api/state", key: "app_state_history", outcome: "put", requestId, bytes: historyBytes, snapshots: trimmedHistory.length }));
-                } catch (historyError) {
-                  console.error(JSON.stringify({ event: "kv_write_audit", route: "/api/state", key: "app_state_history", outcome: "put_failed", requestId, bytes: historyBytes, message: String(historyError?.message || historyError) }));
+                } else {
+                  console.warn(JSON.stringify({ event: "kv_write_audit", route: "/api/state", key: "app_state_history", outcome: "skipped_too_large", requestId, bytes: historyBytes }));
                 }
               }
+            } catch (historyError) {
+              console.error(JSON.stringify({ event: "kv_write_audit", route: "/api/state", key: "app_state_history", outcome: "put_failed", requestId, message: String(historyError?.message || historyError) }));
             }
           }
           body.updatedAt = Date.now();

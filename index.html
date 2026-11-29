@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Wardrobe Master">
-<link rel="stylesheet" href="styles.css?v=20261129_147">
+<link rel="stylesheet" href="styles.css?v=20261129_148">
 </head>
 <body>
 
@@ -841,7 +841,7 @@
       <div class="settings-version-card" id="btnOpenReleaseNotes" role="button" tabindex="0" style="margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--color-surface);border:1px solid var(--color-line);display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
         <div style="display:flex;flex-direction:column;gap:2px;">
           <span style="font-size:13px;font-weight:700;color:var(--color-ink);">版本資訊</span>
-          <span style="font-size:11.5px;color:var(--color-ink-muted);" id="settingsVersionLabel">目前版本 v147</span>
+          <span style="font-size:11.5px;color:var(--color-ink-muted);" id="settingsVersionLabel">目前版本 v148</span>
         </div>
         <span style="font-size:12px;color:var(--color-denim);font-weight:600;">更新說明 ›</span>
       </div>
@@ -1275,11 +1275,10 @@
     </div>
     <div class="release-notes-body" style="padding:4px 0 16px;">
       <div id="releaseNotesCurrentWrap">
-        <div style="font-size:28px;font-weight:900;letter-spacing:-0.5px;color:var(--color-ink);margin:2px 0 10px;">v147</div>
+        <div style="font-size:28px;font-weight:900;letter-spacing:-0.5px;color:var(--color-ink);margin:2px 0 10px;">v148</div>
         <ul id="releaseNotesList" style="margin:0 0 14px 0;padding-left:18px;font-size:13.5px;line-height:1.75;color:var(--color-ink);">
-          <li>大幅瘦身雲端同步封包：將風格圖庫、想買清單、理髮照片與頭像統一分離為獨立圖檔（文字狀態由 1.85 MB 降至約 100 KB）</li>
-          <li>修正雲端歷史快照體積過大造成 Worker 超限失敗紅燈問題（改為輕量 5 版本上限）</li>
-          <li>精簡同步流程為並行單輪對齊，移除重複抓檔步驟並支援無損雙向融合與刪除墓碑保護，徹底杜絕意外覆蓋與莫名失敗</li>
+          <li>修復 Cloudflare Worker 讀取 16.6 MB 舊版歷史快照包時超出 CPU 限制造成上傳失敗的問題（改為自動安全重置為輕量快照）</li>
+          <li>圖片批次上傳改為穩健 4 張併發控制，並完整透傳詳細錯誤原因</li>
         </ul>
         <a href="https://github.com/steveplayer87/wardrobe-master" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;padding:10px 14px;border-radius:12px;margin:12px 0 0;font-weight:700;color:var(--color-ink);box-sizing:border-box;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0;"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
@@ -1293,11 +1292,10 @@
       <div id="releaseNotesHistoryWrap" class="is-hidden" style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--color-line);">
         <p style="font-size:12px;font-weight:700;color:var(--color-ink-muted);margin:0 0 10px;">歷史版本更新紀錄</p>
         <div class="release-history-item" style="margin-bottom:14px;">
-          <p style="font-size:13px;font-weight:800;color:var(--color-ink);margin:0 0 4px;">v146</p>
+          <p style="font-size:13px;font-weight:800;color:var(--color-ink);margin:0 0 4px;">v147</p>
           <ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.7;color:var(--color-ink-soft);">
-            <li>統一洗衣籃與篩選器底部操作按鈕大小與固定 Tab 排版，篩選器下滑退出即同步套用條件</li>
-            <li>修正洗衣籃超過或抵達預定洗衣日時，日期統一顯示為今天而非過期過去日期</li>
-            <li>上衣詳情新增「洗衣須知」建議（依實物圖片材質與印花織法分級，同等級共用統一圖示、標題與洗滌說明）</li>
+            <li>大幅瘦身雲端同步封包：將風格圖庫、想買清單、理髮照片與頭像統一分離為獨立圖檔（文字狀態由 1.85 MB 降至約 100 KB）</li>
+            <li>精簡同步流程為並行單輪對齊，移除重複抓檔步驟並支援無損雙向融合與刪除墓碑保護</li>
           </ul>
           <div style="height:12px;"></div>
           <hr style="border:none;border-top:1px solid var(--color-line);margin:14px 0 18px;">
@@ -2100,8 +2098,8 @@
 </div>
 
 
-<script src="seed-items.js?v=20261129_147"></script>
-<script src="app.js?v=20261129_147"></script>
+<script src="seed-items.js?v=20261129_148"></script>
+<script src="app.js?v=20261129_148"></script>
 
 </body>
 </html>
