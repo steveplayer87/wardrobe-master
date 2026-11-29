@@ -9838,8 +9838,24 @@ async function offloadDataUriField(obj, fieldKey, idPrefix, uploadedImageIds, im
   obj[fieldKey] = `/api/image/${imgId}`;
 }
 
+async function cloudFetch(url, options = {}, retries = 1) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fetch(url, options);
+    } catch (err) {
+      lastErr = err;
+      const msg = String(err?.message || err || '');
+      const isNetworkDrop = err?.name === 'TypeError' || /load failed|failed to fetch|network/i.test(msg);
+      if (!isNetworkDrop || attempt >= retries) throw err;
+      await new Promise(res => setTimeout(res, 400 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+
 async function fetchCloudStateRaw() {
-  const response = await fetch(`${CLOUDFLARE_WORKER_URL}/api/state`, { cache: 'no-store' });
+  const response = await cloudFetch(`${CLOUDFLARE_WORKER_URL}/api/state`, { cache: 'no-store' }, 1);
   if (!response.ok) throw new Error(`Cloud state HTTP ${response.status}`);
   return response.json();
 }
@@ -9967,7 +9983,7 @@ async function runAutoCloudSync() {
     localStorage.removeItem(CLOUD_SYNC_SAFETY_KEY);
     const mergedSnapshot = JSON.parse(JSON.stringify(state));
     const ok = await backupWardrobeToCloud({ silent: true, stateSnapshot: mergedSnapshot, safetyChecked: true });
-    if (!ok) throw new Error('Cloud upload failed');
+    if (!ok) throw new Error(backupWardrobeToCloud.lastError || 'Cloud upload failed');
     cloudLastFingerprint = await cloudSyncFingerprint(state);
     localStorage.setItem(CLOUD_SYNC_FINGERPRINT_KEY, cloudLastFingerprint);
     localStorage.setItem(CLOUD_SYNC_LAST_AT_KEY, String(Date.now()));
@@ -9977,7 +9993,7 @@ async function runAutoCloudSync() {
   } catch (err) {
     console.warn('Automatic cloud sync failed; retry will use backoff:', err);
     try { localStorage.setItem(CLOUD_SYNC_PENDING_KEY, '1'); } catch (_) {}
-    setCloudSyncStatus(navigator.onLine ? 'error' : 'offline');
+    setCloudSyncStatus(navigator.onLine ? 'error' : 'offline', err?.message ? `保留變更，將自動重試：${err.message}` : undefined);
     allowFollowup = false;
     clearTimeout(cloudAutoSyncTimer);
     if (navigator.onLine) {
@@ -10314,11 +10330,11 @@ async function backupWardrobeToCloud(options = {}) {
     for (let idx = 0; idx < imagesToUpload.length; idx += 4) {
       const chunk = imagesToUpload.slice(idx, idx + 4);
       await Promise.all(chunk.map(async img => {
-        const imageRes = await fetch(`${CLOUDFLARE_WORKER_URL}/api/image/${img.id}`, {
+        const imageRes = await cloudFetch(`${CLOUDFLARE_WORKER_URL}/api/image/${img.id}`, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain' },
           body: img.data
-        });
+        }, 1);
         if (!imageRes.ok) throw new Error(`照片上傳失敗(${imageRes.status})：${img.id}`);
         uploadedImageIds.add(img.id);
       }));
@@ -10330,13 +10346,12 @@ async function backupWardrobeToCloud(options = {}) {
     }
 
     const postStatePayload = async (payloadObj, forceDelete) => {
-      const reqHeaders = { 'Content-Type': 'application/json' };
-      if (forceDelete) reqHeaders['x-allow-delete'] = 'true';
-      return fetch(`${CLOUDFLARE_WORKER_URL}/api/state${forceDelete ? '?force=1' : ''}`, {
+      const bodyPayload = forceDelete ? { ...payloadObj, allowDeletion: true } : payloadObj;
+      return cloudFetch(`${CLOUDFLARE_WORKER_URL}/api/state${forceDelete ? '?force=1' : ''}`, {
         method: 'POST',
-        headers: reqHeaders,
-        body: JSON.stringify(payloadObj)
-      });
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload)
+      }, 1);
     };
 
     const hasDeletions = hasPendingDeletionTombstones(textData) || !!options.allowDeletion;
@@ -12538,7 +12553,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v149';
+const CURRENT_APP_VERSION = 'v150';
 
 function checkOverdueConsumableAlert() {
   const K = 'wm_consumable_popup_shown_v1';
@@ -13870,7 +13885,7 @@ async function init() {
       window.location.reload();
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=20261129_149').then(reg => {
+      navigator.serviceWorker.register('sw.js?v=20261129_150').then(reg => {
         reg.update().catch(() => {});
         if (reg.waiting) {
           reg.waiting.postMessage({ type: 'SKIP_WAITING' });

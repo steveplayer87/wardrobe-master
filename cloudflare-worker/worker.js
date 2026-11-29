@@ -7,7 +7,7 @@
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, x-allow-delete",
 };
 
 export default {
@@ -896,7 +896,7 @@ export default {
             const photoCount = items => items.reduce((count, item) => count + (item.image ? 1 : 0) + (item.imageBack ? 1 : 0), 0);
             const missingPhotos = photoCount(currentItems) - photoCount(incomingItems);
             const missingCollections = [];
-            for (const [key, label] of [["ootdHistory", "歷史穿搭"], ["wishlist", "想買清單"], ["styleGallery", "風格圖庫"], ["haircuts", "理髮紀錄"], ["consumables", "生活耗材"], ["sandboxItems", "沙盒單品"], ["sandboxes", "沙盒"]]) {
+            for (const [key, label] of [["ootdHistory", "歷史穿搭"], ["wishlist", "想買清單"], ["styleGallery", "風格圖庫"], ["haircuts", "理髮紀錄"], ["skincare", "膚況保養"], ["consumables", "生活耗材"], ["sandboxItems", "沙盒單品"], ["sandboxes", "沙盒"]]) {
               const currentCount = Array.isArray(current[key]) ? current[key].length : 0;
               const incomingCount = Array.isArray(body[key]) ? body[key].length : 0;
               if (incomingCount < currentCount) missingCollections.push({ key, label, currentCount, incomingCount });
