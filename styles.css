@@ -3638,11 +3638,25 @@ body.night-page input[type="range"]::-moz-range-track {
   flex-shrink: 0;
 }
 
-/* Detail Archive Button */
+/* Detail Archive & Delete Buttons */
 .detail-archive-wrap {
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.detail-delete-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .btn-archive-strip {
   width: 100%;
@@ -3708,6 +3722,25 @@ body.night-page input[type="range"]::-moz-range-track {
   color: var(--color-ink-soft);
   line-height: 1.5;
   margin: 0;
+}
+.archive-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.archive-confirm-actions button {
+  flex: 1 1 0;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .btn-archive-confirm-submit {
   background: linear-gradient(135deg, #B9945A 0%, #A8781B 100%);
@@ -5329,12 +5362,21 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 
 .weather-alert-threshold-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; }
 .weather-alert-threshold-row .sort-select { width: auto; min-width: 118px; max-width: 48%; }
 .weather-alert-modal { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-.weather-alert-art { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 8px auto 4px; min-height: 66px; color: var(--color-denim); }
-.weather-alert-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; background: var(--color-surface-2); font-size: 26px; }
-.weather-alert-icon:nth-child(2) { transform: translateY(-8px); background: #E7EDF8; }
-.weather-alert-location { text-align: center; margin: 10px 0 2px; color: var(--color-ink-muted); font-size: 12px; }
-.weather-alert-temperatures { text-align: center; margin: 0; font-size: clamp(30px, 8vw, 40px); line-height: 1.2; font-weight: 800; letter-spacing: -1px; color: var(--color-ink); font-variant-numeric: tabular-nums; }
-.weather-alert-copy { text-align: center; max-width: 30em; margin: 10px auto 18px; font-size: 14px; line-height: 1.65; color: var(--color-ink-soft); }
+.weather-alert-art { display: flex; align-items: center; justify-content: center; margin: 4px auto 2px; min-height: 44px; }
+.weather-alert-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+  color: #2563EB;
+  border: 1px solid rgba(37, 99, 235, 0.16);
+}
+.weather-alert-location { text-align: center; margin: 8px 0 4px; color: var(--color-ink-muted); font-size: 12px; font-weight: 600; }
+.weather-alert-temperatures { text-align: center; margin: 6px 0 10px; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spacing: -0.5px; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.weather-alert-copy { text-align: center; max-width: 28em; margin: 6px auto 18px; font-size: 13.5px; line-height: 1.65; color: var(--color-ink-soft); }
 .weather-alert-actions { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; }
 .weather-alert-actions button { min-width: 0; min-height: 42px; padding: 9px 12px; font-size: 13px; }
 
@@ -5780,6 +5822,27 @@ button.scene-weather:active { transform: scale(0.97); }
   font-weight: 700;
   color: var(--color-ink);
 }
+.wd-trend-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+.wd-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wd-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.wd-legend-dot.is-max { background: #f97316; }
+.wd-legend-dot.is-min { background: #3b82f6; }
 .wd-trend-hint {
   font-size: 11px;
   color: var(--color-ink-muted);

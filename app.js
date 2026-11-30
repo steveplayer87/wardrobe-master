@@ -1262,7 +1262,7 @@ function defaultState() {
     profile: {
       name: '',
       avatar: '',
-      weather: { city: '', latitude: null, longitude: null, timezone: 'auto', current: null, updatedAt: 0, tempDropThreshold: 4, alertEnabled: true, forecast: null, forecastStatus: '' },
+      weather: { city: '中壢', area: '中壢區', latitude: 24.9537, longitude: 121.2257, timezone: 'Asia/Taipei', current: null, updatedAt: 0, tempOffset: 0, tempUnit: 'C', tempDropThreshold: 4, alertEnabled: true, forecast: null, forecastStatus: '' },
       outfitLayout: normalizeOutfitLayout(OUTFIT_LAYOUT_DEFAULTS),
       washThresholds: { top: 1, bottom: 3, outer: 5, shoes: 8, hat: 8, accessory: 8, pajama: 14 },
       categoryAspect: { top: '1:1', bottom: '3:4', outer: '1:1', shoes: '1:1', hat: '1:1', accessory: '1:1' },
@@ -1681,7 +1681,14 @@ function normalizeLoadedState() {
   state.profile = state.profile || {};
   delete state.profile.cardImageScale;
   state.profile.avatar = typeof state.profile.avatar === 'string' ? state.profile.avatar : '';
-  state.profile.weather = Object.assign({ city: '', area: '', latitude: null, longitude: null, timezone: 'auto', current: null, updatedAt: 0, tempOffset: 0, tempUnit: 'C', tempDropThreshold: 4, alertEnabled: true, forecast: null, forecastStatus: '' }, state.profile.weather || {});
+  state.profile.weather = Object.assign({ city: '中壢', area: '中壢區', latitude: 24.9537, longitude: 121.2257, timezone: 'Asia/Taipei', current: null, updatedAt: 0, tempOffset: 0, tempUnit: 'C', tempDropThreshold: 4, alertEnabled: true, forecast: null, forecastStatus: '' }, state.profile.weather || {});
+  if (!state.profile.weather.city || state.profile.weather.latitude == null || state.profile.weather.longitude == null) {
+    state.profile.weather.city = '中壢';
+    state.profile.weather.area = state.profile.weather.area || '中壢區';
+    state.profile.weather.latitude = 24.9537;
+    state.profile.weather.longitude = 121.2257;
+    state.profile.weather.timezone = state.profile.weather.timezone || 'Asia/Taipei';
+  }
   state.profile.outfitLayout = normalizeOutfitLayout(state.profile.outfitLayout);
   state.laundry = Object.assign({ lastWashDate: todayStr(), cycleDays: 2, snoozedUntil: null, history: [] }, state.laundry || {});
   state.laundry.history = Array.isArray(state.laundry.history) ? state.laundry.history : [];
@@ -2279,9 +2286,13 @@ function deleteItemPermanently(itemId) {
   state.deletedItemIds = state.deletedItemIds || [];
   if (!state.deletedItemIds.includes(itemId)) {
     state.deletedItemIds.push(itemId);
+    if (state.deletedItemIds.length > 500) state.deletedItemIds = state.deletedItemIds.slice(-500);
   }
+  try { localStorage.setItem('wm_pending_delete_v1', '1'); } catch (_) {}
   clearNewItemId(itemId);
   ALL_SLOTS.forEach(s => { if (state.today[s] === itemId) state.today[s] = null; });
+  if (state.activePajama?.id === itemId) state.activePajama = null;
+  if (state.activeSportPants?.id === itemId) state.activeSportPants = null;
   saveState({ action: '永久刪除單品' });
   renderAll();
   scheduleAutoCloudSync(300);
@@ -3609,17 +3620,13 @@ function renderWeatherTrendChart(trend) {
       ? '今天'
       : (parts.length >= 3 ? `${parts[1].padStart(2, '0')}/${parts[2].padStart(2, '0')}` : dateStr);
 
-    const prevCode = i > 0 ? codes[i - 1] : -1;
     const curCode = codes[i] ?? 0;
-    const isWeatherChange = i === 0 || curCode !== prevCode || isToday;
-    if (isWeatherChange) {
-      const iconSvg = weatherSvgIcon(curCode, false).replace('<svg ', '<svg width="20" height="20" ');
-      iconsHtml += `
-        <g transform="translate(${x - 10}, 6)" color="#475569">
-          ${iconSvg}
-        </g>
-      `;
-    }
+    const iconSvg = weatherSvgIcon(curCode, false).replace('<svg ', '<svg width="20" height="20" ');
+    iconsHtml += `
+      <g transform="translate(${x - 10}, 6)" color="#475569">
+        ${iconSvg}
+      </g>
+    `;
 
     labelsHtml += `
       <text x="${x}" y="${chartH - 10}" text-anchor="middle" font-size="10.5" font-weight="${isToday ? '800' : '600'}" fill="${isToday ? '#2563eb' : '#64748b'}">${displayDate}</text>
@@ -4135,7 +4142,11 @@ const DEFAULT_SORT_KEYS = ['recent', 'wearCount', 'lastWorn', 'name'];
 
 function isFiltered(filters) {
   if (!filters) return false;
-  return (filters.status && filters.status !== 'all') || (filters.tags && filters.tags.length > 0);
+  return (filters.status && filters.status !== 'all') ||
+    (filters.tags && filters.tags.length > 0) ||
+    (filters.colors && filters.colors.length > 0) ||
+    (filters.brands && filters.brands.length > 0) ||
+    !!filters.invert;
 }
 
 function itemMatchesSearch(item, q) {
@@ -4186,7 +4197,7 @@ function createItemBrowser(cfg) {
     cat: cfg.defaultCat != null ? cfg.defaultCat : null,
     sort: cfg.defaultSort || sortKeys[0],
     query: '',
-    filters: { status: 'all', tags: [] },
+    filters: { status: 'all', tags: [], colors: [], brands: [], invert: false },
     searchOpen: false,
     selectMode: false,
     selected: new Set(),
@@ -4378,43 +4389,10 @@ function createItemBrowser(cfg) {
 let filterTarget = null;
 function openFilterFor(B) {
   filterTarget = B;
-  filterContext = 'browser';
-  renderFilterModalForBrowser(B);
-  pushModal('modal-filter');
-}
-
-function renderFilterModalForBrowser(B) {
-  if (!B) return;
-  const f = B.state.filters;
-  document.getElementById('filterModalTitle').textContent = '篩選';
-  document.getElementById('filterStatusSection').classList.remove('is-hidden');
-  document.getElementById('filterCategorySection').classList.add('is-hidden');
-  document.getElementById('filterColorSection')?.classList.add('is-hidden');
-  document.getElementById('filterBrandSection')?.classList.add('is-hidden');
-  document.getElementById('savedFilterSection')?.classList.add('is-hidden');
-  const invertBar = document.querySelector('.filter-invert-bar');
-  if (invertBar) invertBar.classList.add('is-hidden');
-
-  document.querySelectorAll('#filterStatusChips .chip').forEach(c => c.classList.toggle('is-active', c.getAttribute('data-status') === f.status));
-  const tagRow = document.getElementById('filterTagChips');
-  if (tagRow) {
-    tagRow.innerHTML = '';
-    const inScope = new Set(f.tags || []);
-    (B.cfg.getItems() || []).forEach(i => (i.tags || []).forEach(t => inScope.add(t)));
-    Array.from(inScope).sort((a, b) => a.localeCompare(b, 'zh-Hant')).forEach(t => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'chip' + ((f.tags || []).includes(t) ? ' is-active' : '');
-      chip.textContent = t;
-      chip.addEventListener('click', () => {
-        const cur = B.state.filters;
-        cur.tags = cur.tags.includes(t) ? cur.tags.filter(x => x !== t) : cur.tags.concat(t);
-        chip.classList.toggle('is-active');
-        B.render();
-      });
-      tagRow.appendChild(chip);
-    });
+  if (B && B.state && B.state.filters) {
+    B.state.filters = Object.assign({ status: 'all', tags: [], colors: [], brands: [], invert: false }, B.state.filters);
   }
+  openFilterModal('browser');
 }
 
 let rankBrowser = null;
@@ -4613,7 +4591,7 @@ function getVisibleWardrobeItems() {
       if (oA !== oB) return oA - oB;
       return (b.createdAt || 0) - (a.createdAt || 0);
     }
-    if (uiWardrobeSort === 'wearCount') return (b.wearCount||0) - (a.wearCount||0);
+    if (uiWardrobeSort === 'wearCount') return (b.totalWearCount || 0) - (a.totalWearCount || 0) || (b.wearCount || 0) - (a.wearCount || 0);
     if (uiWardrobeSort === 'lastWorn') return (b.lastWornDate||'').localeCompare(a.lastWornDate||'');
     if (uiWardrobeSort === 'modified') return (Number(b.modifiedAt || b.createdAt || 0) - Number(a.modifiedAt || a.createdAt || 0));
     if (uiWardrobeSort === 'name') return a.name.localeCompare(b.name, 'zh-Hant');
@@ -4774,7 +4752,10 @@ function buildItemCard(item, opts) {
       ${washBoostMarkup(item, opts)}
     `;
   } else {
-    const wearSubtitle = opts.subtitle != null ? opts.subtitle : `穿了 ${item.wearCount||0} 次${activityMeta}`;
+    const defaultWearText = (opts.rackMode || opts.tryonMode)
+      ? `本輪 ${item.wearCount || 0} 次${activityMeta}`
+      : `累計 ${item.totalWearCount || 0} 次${activityMeta}`;
+    const wearSubtitle = opts.subtitle != null ? opts.subtitle : defaultWearText;
     infoHtml = `
       ${brandMarkup}
       ${itemCardNameMarkup(item.name)}
@@ -6738,6 +6719,10 @@ function openItemDetail(itemId) {
         <span class="icon-inline">${ICONS.retired}</span>
         <span>${item.status === 'retired' ? '自典藏恢復到衣櫥' : '移至典藏'}</span>
       </button>
+      <button type="button" class="btn-secondary btn-danger detail-delete-btn" id="btnDetailDelete">
+        <span class="icon-inline">${ICONS.trash}</span>
+        <span>永久刪除</span>
+      </button>
     </div>
   `;
   body.querySelector('#btnEditItem').innerHTML = ICONS.edit;
@@ -6889,6 +6874,23 @@ function openItemDetail(itemId) {
         };
       }
       openModal('modal-archive-confirm');
+    });
+  }
+
+  const btnDelete = body.querySelector('#btnDetailDelete');
+  if (btnDelete) {
+    btnDelete.addEventListener('click', () => {
+      openConfirm('永久刪除單品？', `確定要永久刪除「${item.name}」嗎？此動作無法復原。`, [
+        { label: '取消', kind: 'secondary' },
+        { label: '永久刪除', kind: 'danger', onClick: () => {
+          deleteItemPermanently(item.id);
+          modalReturnTo = null;
+          modalStack = [];
+          forceCloseModal({ skipPersist: true });
+          activateView('wardrobe');
+          toast('已永久刪除單品');
+        } }
+      ]);
     });
   }
 
@@ -9420,8 +9422,16 @@ function renderSavedFilterGroups() {
     apply.textContent = `${group.pinned ? '★ ' : ''}${group.name}`;
     apply.title = '套用此篩選群組';
     apply.addEventListener('click', () => {
-      uiWardrobeFilters = { status: group.filters.status || 'all', tags: [...(group.filters.tags || [])], colors: [...(group.filters.colors || [])], brands: [...(group.filters.brands || [])], invert: !!group.filters.invert };
-      openFilterModal(filterContext); refreshFilteredViews();
+      const nextFilters = { status: group.filters.status || 'all', tags: [...(group.filters.tags || [])], colors: [...(group.filters.colors || [])], brands: [...(group.filters.brands || [])], invert: !!group.filters.invert };
+      if (filterContext === 'browser' && filterTarget) {
+        filterTarget.state.filters = nextFilters;
+        openFilterModal('browser');
+        filterTarget.render();
+      } else {
+        uiWardrobeFilters = nextFilters;
+        openFilterModal(filterContext);
+        refreshFilteredViews();
+      }
     });
     const pin = document.createElement('button');
     pin.type = 'button'; pin.className = 'chip'; pin.textContent = group.pinned ? '★' : '☆'; pin.title = group.pinned ? '取消釘選' : '釘選群組';
@@ -9443,6 +9453,12 @@ function openFilterModal(context = 'wardrobe') {
   filterContext = context;
   renderSavedFilterGroups();
   const isWishlist = context === 'wishlist';
+  const isBrowser = context === 'browser' && !!filterTarget;
+  const activeF = isBrowser ? filterTarget.state.filters : uiWardrobeFilters;
+  const applyFilterChange = () => {
+    if (isBrowser && filterTarget) filterTarget.render();
+    else refreshFilteredViews();
+  };
   document.getElementById('filterModalTitle').textContent = isWishlist ? '篩選想買單品' : '篩選';
   document.getElementById('filterStatusSection').classList.toggle('is-hidden', isWishlist);
   document.getElementById('filterCategorySection').classList.toggle('is-hidden', !isWishlist);
@@ -9455,24 +9471,23 @@ function openFilterModal(context = 'wardrobe') {
   const btnInvert = document.getElementById('btnFilterInvert');
   const invertLabel = document.getElementById('filterInvertLabel');
   if (btnInvert) {
-    btnInvert.classList.toggle('is-active', !!uiWardrobeFilters.invert);
+    btnInvert.classList.toggle('is-active', !!activeF.invert);
     if (invertLabel) {
-      invertLabel.textContent = uiWardrobeFilters.invert ? '反向排除模式：已開啟（顯示不符合所選條件的單品）' : '反向排除模式：關閉';
+      invertLabel.textContent = activeF.invert ? '反向排除模式：已開啟（顯示不符合所選條件的單品）' : '反向排除模式：關閉';
     }
-    if (!btnInvert._hasInvertBound) {
-      btnInvert._hasInvertBound = true;
-      btnInvert.addEventListener('click', () => {
-        const hasCriteria = uiWardrobeFilters.status !== 'all' || uiWardrobeFilters.tags.length > 0 || uiWardrobeFilters.colors.length > 0 || uiWardrobeFilters.brands.length > 0;
-        if (!uiWardrobeFilters.invert && !hasCriteria) {
-          toast('先選擇至少一項篩選條件，再啟用反向排除');
-          return;
-        }
-        uiWardrobeFilters.invert = !uiWardrobeFilters.invert;
-        btnInvert.classList.toggle('is-active', !!uiWardrobeFilters.invert);
-        if (invertLabel) invertLabel.textContent = uiWardrobeFilters.invert ? '反向排除模式：已開啟（顯示不符合所選條件的單品）' : '反向排除模式：關閉';
-        refreshFilteredViews();
-      });
-    }
+    btnInvert.onclick = () => {
+      const targetF = (filterContext === 'browser' && filterTarget) ? filterTarget.state.filters : uiWardrobeFilters;
+      const hasCriteria = targetF.status !== 'all' || (targetF.tags || []).length > 0 || (targetF.colors || []).length > 0 || (targetF.brands || []).length > 0;
+      if (!targetF.invert && !hasCriteria) {
+        toast('先選擇至少一項篩選條件，再啟用反向排除');
+        return;
+      }
+      targetF.invert = !targetF.invert;
+      btnInvert.classList.toggle('is-active', !!targetF.invert);
+      if (invertLabel) invertLabel.textContent = targetF.invert ? '反向排除模式：已開啟（顯示不符合所選條件的單品）' : '反向排除模式：關閉';
+      if (filterContext === 'browser' && filterTarget) filterTarget.render();
+      else refreshFilteredViews();
+    };
   }
 
   // Manage buttons
@@ -9492,7 +9507,7 @@ function openFilterModal(context = 'wardrobe') {
     btnManageTags.addEventListener('click', () => openManagePropsModal('tag'));
   }
 
-  document.querySelectorAll('#filterStatusChips .chip').forEach(c => c.classList.toggle('is-active', c.getAttribute('data-status') === uiWardrobeFilters.status));
+  document.querySelectorAll('#filterStatusChips .chip').forEach(c => c.classList.toggle('is-active', c.getAttribute('data-status') === activeF.status));
   const categoryRow = document.getElementById('filterCategoryChips');
   categoryRow.innerHTML = '';
   if (isWishlist) {
@@ -9506,7 +9521,7 @@ function openFilterModal(context = 'wardrobe') {
     });
   }
 
-  // Wardrobe color families
+  // Wardrobe / Browser color families
   const colorRow = document.getElementById('filterColorChips');
   if (colorRow) {
     colorRow.innerHTML = '';
@@ -9527,20 +9542,20 @@ function openFilterModal(context = 'wardrobe') {
     orderedFamilies.forEach(([famName, famHex]) => {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'chip chip-color' + (uiWardrobeFilters.colors.includes(famName) ? ' is-active' : '');
+      chip.className = 'chip chip-color' + ((activeF.colors || []).includes(famName) ? ' is-active' : '');
       chip.innerHTML = `<span class="color-dot" style="background-color:${famHex};"></span><span>${famName}</span>`;
       chip.addEventListener('click', () => {
-        uiWardrobeFilters.colors = uiWardrobeFilters.colors.includes(famName)
-          ? uiWardrobeFilters.colors.filter(c => c !== famName)
-          : uiWardrobeFilters.colors.concat(famName);
+        activeF.colors = (activeF.colors || []).includes(famName)
+          ? activeF.colors.filter(c => c !== famName)
+          : (activeF.colors || []).concat(famName);
         chip.classList.toggle('is-active');
-        refreshFilteredViews();
+        applyFilterChange();
       });
       colorRow.appendChild(chip);
     });
   }
 
-  // Wardrobe brands
+  // Wardrobe / Browser brands
   const brandRow = document.getElementById('filterBrandChips');
   if (brandRow) {
     brandRow.innerHTML = '';
@@ -9553,7 +9568,7 @@ function openFilterModal(context = 'wardrobe') {
       allBrands.forEach(b => {
         const chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = 'chip' + (uiWardrobeFilters.brands.includes(b) ? ' is-active' : '');
+        chip.className = 'chip' + ((activeF.brands || []).includes(b) ? ' is-active' : '');
         if (brandIconOf[b]) {
           const img = document.createElement('img');
           img.className = 'chip-brand-icon';
@@ -9564,11 +9579,11 @@ function openFilterModal(context = 'wardrobe') {
         }
         chip.appendChild(document.createTextNode(b));
         chip.addEventListener('click', () => {
-          uiWardrobeFilters.brands = uiWardrobeFilters.brands.includes(b)
-            ? uiWardrobeFilters.brands.filter(x => x !== b)
-            : uiWardrobeFilters.brands.concat(b);
+          activeF.brands = (activeF.brands || []).includes(b)
+            ? activeF.brands.filter(x => x !== b)
+            : (activeF.brands || []).concat(b);
           chip.classList.toggle('is-active');
-          refreshFilteredViews();
+          applyFilterChange();
         });
         brandRow.appendChild(chip);
       });
@@ -9577,7 +9592,7 @@ function openFilterModal(context = 'wardrobe') {
 
   const tagRow = document.getElementById('filterTagChips');
   tagRow.innerHTML = '';
-  const selectedTags = isWishlist ? uiWishlistFilters.tags : uiWardrobeFilters.tags;
+  const selectedTags = isWishlist ? uiWishlistFilters.tags : (activeF.tags || []);
   (isWishlist ? allWishlistTagsUsed() : allTagsUsed()).forEach(t => {
     const chip = document.createElement('button');
     chip.type = 'button';
@@ -9585,9 +9600,9 @@ function openFilterModal(context = 'wardrobe') {
     chip.textContent = t;
     chip.addEventListener('click', () => {
       if (isWishlist) uiWishlistFilters.tags = uiWishlistFilters.tags.includes(t) ? uiWishlistFilters.tags.filter(x => x !== t) : uiWishlistFilters.tags.concat(t);
-      else uiWardrobeFilters.tags = uiWardrobeFilters.tags.includes(t) ? uiWardrobeFilters.tags.filter(x => x !== t) : uiWardrobeFilters.tags.concat(t);
+      else activeF.tags = (activeF.tags || []).includes(t) ? activeF.tags.filter(x => x !== t) : (activeF.tags || []).concat(t);
       chip.classList.toggle('is-active');
-      refreshFilteredViews();
+      applyFilterChange();
     });
     tagRow.appendChild(chip);
   });
@@ -9800,12 +9815,18 @@ function recordDeletedKey(prefix, id) {
   if (!prefix || !id) return;
   const key = `${prefix}:${id}`;
   state.deletedKeys = Array.isArray(state.deletedKeys) ? state.deletedKeys : [];
-  if (!state.deletedKeys.includes(key)) state.deletedKeys.push(key);
+  if (!state.deletedKeys.includes(key)) {
+    state.deletedKeys.push(key);
+    if (state.deletedKeys.length > 500) state.deletedKeys = state.deletedKeys.slice(-500);
+  }
+  try { localStorage.setItem('wm_pending_delete_v1', '1'); } catch (_) {}
 }
 
 function hasPendingDeletionTombstones(target = state) {
-  return (Array.isArray(target?.deletedItemIds) && target.deletedItemIds.length > 0) ||
-    (Array.isArray(target?.deletedKeys) && target.deletedKeys.length > 0);
+  try {
+    if (localStorage.getItem('wm_pending_delete_v1') === '1') return true;
+  } catch (_) {}
+  return false;
 }
 
 function hydrateCloudImageUrls(rootState) {
@@ -10384,9 +10405,7 @@ async function backupWardrobeToCloud(options = {}) {
       state.profile.avatar = hydratedCopy.profile.avatar;
     }
     if (hasDeletions) {
-      state.deletedItemIds = [];
-      state.deletedKeys = [];
-      saveState({ skipHistory: true });
+      try { localStorage.removeItem('wm_pending_delete_v1'); } catch (_) {}
     }
 
     if (!silent) toast('雲端備份成功！已同步至 Cloudflare');
@@ -10417,8 +10436,10 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
     const cloudItems = Array.isArray(cloudState.items) ? cloudState.items : [];
     const localMap = new Map(localItems.map(i => [String(i.id), i]));
     const cloudMap = new Map(cloudItems.map(i => [String(i.id), i]));
-    const deletedSet = new Set(state.deletedItemIds || []);
-    const delKeySet = new Set(state.deletedKeys || []);
+    const deletedSet = new Set([...(state.deletedItemIds || []), ...(cloudState.deletedItemIds || [])].map(String));
+    const delKeySet = new Set([...(state.deletedKeys || []), ...(cloudState.deletedKeys || [])].map(String));
+    state.deletedItemIds = Array.from(deletedSet).slice(-500);
+    state.deletedKeys = Array.from(delKeySet).slice(-500);
     const mergedItems = [];
     const newlyAddedFromCloud = [];
 
@@ -10469,7 +10490,9 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
 
     let localHadUnuploaded = false;
     localItems.forEach(lItem => {
-      if (!cloudMap.has(String(lItem.id))) {
+      const lId = String(lItem.id);
+      if (deletedSet.has(lId)) return;
+      if (!cloudMap.has(lId)) {
         mergedItems.push(lItem);
         localHadUnuploaded = true;
       }
@@ -10479,7 +10502,9 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
     (cloudState.ootdHistory || []).forEach(o => {
       if (o && o.date && !delKeySet.has(`ootd:${o.date}`)) ootdMap.set(o.date, o);
     });
-    (state.ootdHistory || []).forEach(o => { if (o && o.date) ootdMap.set(o.date, o); });
+    (state.ootdHistory || []).forEach(o => {
+      if (o && o.date && !delKeySet.has(`ootd:${o.date}`)) ootdMap.set(o.date, o);
+    });
     const mergedOotd = Array.from(ootdMap.values()).sort((a, b) => b.date.localeCompare(a.date));
 
     const mergeCollectionById = (cloudList, localList, tombstonePrefix = null) => {
@@ -10490,7 +10515,12 @@ async function applyCloudForceUpdateMerge(cloudState, { silent = false, uploadBa
           map.set(String(item.id), item);
         }
       });
-      (localList || []).forEach(item => { if (item && item.id) map.set(String(item.id), item); });
+      (localList || []).forEach(item => {
+        if (item && item.id) {
+          if (tombstonePrefix && delKeySet.has(`${tombstonePrefix}:${item.id}`)) return;
+          map.set(String(item.id), item);
+        }
+      });
       return Array.from(map.values());
     };
 
@@ -11123,17 +11153,18 @@ function wireEvents() {
   });
   document.getElementById('btnSaveFilterGroup')?.addEventListener('click', () => {
     if (filterContext === 'wishlist') { toast('目前儲存群組支援衣櫥篩選'); return; }
+    const activeF = (filterContext === 'browser' && filterTarget) ? filterTarget.state.filters : uiWardrobeFilters;
     const name = window.prompt('替這組篩選取個名稱');
     if (!name || !name.trim()) return;
     const groups = getSavedFilterGroups();
-    groups.push({ id: uid(), name: name.trim(), pinned: false, updatedAt: Date.now(), filters: { status: uiWardrobeFilters.status, tags: [...uiWardrobeFilters.tags], colors: [...uiWardrobeFilters.colors], brands: [...uiWardrobeFilters.brands], invert: !!uiWardrobeFilters.invert } });
+    groups.push({ id: uid(), name: name.trim(), pinned: false, updatedAt: Date.now(), filters: { status: activeF.status || 'all', tags: [...(activeF.tags || [])], colors: [...(activeF.colors || [])], brands: [...(activeF.brands || [])], invert: !!activeF.invert } });
     saveSavedFilterGroups(groups); renderSavedFilterGroups(); toast('已儲存篩選群組');
   });
 
   document.getElementById('btnFilterClear').addEventListener('click', () => {
     if (filterContext === 'browser' && filterTarget) {
-      filterTarget.state.filters = { status: 'all', tags: [] };
-      renderFilterModalForBrowser(filterTarget);
+      filterTarget.state.filters = { status: 'all', tags: [], colors: [], brands: [], invert: false };
+      openFilterModal('browser');
       filterTarget.render();
       return;
     }
@@ -12553,7 +12584,7 @@ function wireEvents() {
   setupSandboxInteractions();
 }
 
-const CURRENT_APP_VERSION = 'v150';
+const CURRENT_APP_VERSION = 'v151';
 
 function checkOverdueConsumableAlert() {
   const K = 'wm_consumable_popup_shown_v1';
@@ -13885,7 +13916,7 @@ async function init() {
       window.location.reload();
     });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=20261129_150').then(reg => {
+      navigator.serviceWorker.register('sw.js?v=20261130_151').then(reg => {
         reg.update().catch(() => {});
         if (reg.waiting) {
           reg.waiting.postMessage({ type: 'SKIP_WAITING' });

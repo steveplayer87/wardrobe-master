@@ -3,13 +3,13 @@
 // (styles.css / seed-items.js / app.js). Mismatched versions just mean an
 // extra network fetch on first load, not breakage — but keeping them in sync
 // avoids stale duplicate entries piling up in the cache.
-const CACHE_NAME = 'wardrobe-master-v150';
+const CACHE_NAME = 'wardrobe-master-v151';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=20261129_150',
-  './seed-items.js?v=20261129_150',
-  './app.js?v=20261129_150',
+  './styles.css?v=20261130_151',
+  './seed-items.js?v=20261130_151',
+  './app.js?v=20261130_151',
   './manifest.json',
   './assets/weather/clear-day.svg',
   './assets/weather/clear-night.svg',
