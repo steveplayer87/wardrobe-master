@@ -10,7 +10,7 @@
 - 遠端 Repository：`https://github.com/steveplayer87/wardrobe-master.git`
 - GitHub Pages：`https://steveplayer87.github.io/wardrobe-master/`
 - 當前分支：`main`
-- 本機 HEAD：`2d592ce`（與 `origin/main` 同步）
+- 文件整理前 HEAD：`2d592ce`（整理前與 origin/main 同步）
 - 工作目錄狀態：有使用者未提交變更（`index.html`、`styles.css`、`sw.js` 已修改，另有 `備份json/`、`衣物照片/`、`tools/` 等未追蹤資料與備份檔；**不得擅自覆蓋、清理或整批 commit**）。
 
 ## 2. 目前目標與進行中工作
