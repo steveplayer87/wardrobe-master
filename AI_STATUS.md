@@ -24,7 +24,6 @@
 | 項目 | 目前狀態 | 驗證方式與證據 | 備註 |
 |---|---|---|---|
 | 本機 `index.html` / `styles.css` / `sw.js` 修改 | 已修改 | 尚未提交與驗收 | 須先檢視 diff 再決定測試與提交 |
-| 守則整併（`AGENTS.md` + `AI_STATUS.md`） | 已修改 | 已自 `.agents/rules/ui-guidelines.md` 整併 | 待提交至 Git |
 
 ## 4. 重要決策與限制
 
