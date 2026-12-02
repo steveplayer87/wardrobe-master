@@ -1,6 +1,6 @@
 # AI_STATUS — Wardrobe Master
 
-> 最後更新：2026-12-01 23:05（Asia/Taipei）
+> 最後更新：2026-12-02 19:43（Asia/Taipei）（完成紀錄已移至 AI_RECENT.md）
 > 本文件為接手時的狀態快照；開工前須重新核對 Git、工作目錄與實際程式。
 
 ## 1. 專案資訊與 Git 現況
@@ -10,6 +10,7 @@
 - 遠端 Repository：`https://github.com/steveplayer87/wardrobe-master.git`
 - GitHub Pages：`https://steveplayer87.github.io/wardrobe-master/`
 - 當前分支：`main`
+- 本機 HEAD：`2d592ce`（與 `origin/main` 同步）
 - 工作目錄狀態：有使用者未提交變更（`index.html`、`styles.css`、`sw.js` 已修改，另有 `備份json/`、`衣物照片/`、`tools/` 等未追蹤資料與備份檔；**不得擅自覆蓋、清理或整批 commit**）。
 
 ## 2. 目前目標與進行中工作
@@ -22,8 +23,6 @@
 
 | 項目 | 目前狀態 | 驗證方式與證據 | 備註 |
 |---|---|---|---|
-| 核心衣櫥、穿搭、洗衣與日曆 PWA | 已部署 | GitHub Pages 運作中 | 見 `README.md` 與 `UI_ARCHITECTURE.md` |
-| Cloudflare Worker + KV 雲端同步與歷史版本 | 已部署 | 見 `README.md` 紀錄（v91～v97） | 雙向同步採唯讀比對不覆蓋其他欄位 |
 | 本機 `index.html` / `styles.css` / `sw.js` 修改 | 已修改 | 尚未提交與驗收 | 須先檢視 diff 再決定測試與提交 |
 | 守則整併（`AGENTS.md` + `AI_STATUS.md`） | 已修改 | 已自 `.agents/rules/ui-guidelines.md` 整併 | 待提交至 Git |
 
